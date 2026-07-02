@@ -1,0 +1,296 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Feuille de style du navigateur ZODB (extension pyams_zodb_browser).
+//
+// Portée depuis le CSS PyAMS v2 (zodbbrowser.css). Compilée par Vite (?inline)
+// puis injectée au runtime dans un <style> par le composant ZODBBrowser.
+//
+// Toutes les règles sont préfixées par `.zodbbrowser` afin d'éviter toute fuite
+// de style dans l'application hôte MyAMS.
+// ─────────────────────────────────────────────────────────────────────────────
+
+.zodbbrowser {
+    color: black;
+    background-color: white;
+    border: 1px solid #00cc33;
+    min-width: 600px;
+    margin-top: 5px;
+    font-size: 12px;
+    font-weight: normal;
+
+    > div {
+        padding: 5px;
+    }
+
+    pre {
+        color: #333;
+    }
+
+    // ── En-tête ───────────────────────────────────────────────────────────────
+    .heading {
+        background-color: #aaffaa;
+        border-bottom: 1px solid #00cc33;
+        padding: 5px;
+
+        h1 {
+            font-size: 16px;
+            color: #0033cc;
+            margin: 0;
+            margin-right: 4px;
+
+            a:link,
+            a:visited {
+                color: #0033cc;
+                text-decoration: none;
+            }
+
+            a:hover,
+            a:active {
+                color: white;
+            }
+        }
+    }
+
+    #path {
+        display: block;
+        border: 1px solid #afa;
+        padding: 1px 2px;
+
+        &:hover {
+            border: 1px solid #00cc33;
+            cursor: default;
+        }
+    }
+
+    input#gotoInput {
+        display: block;
+        width: 100%;
+        border: 1px solid #00cc33;
+        background: white;
+        color: black;
+        font-size: 16px;
+        margin: 0;
+        padding: 1px;
+        font-family: Tahoma, Verdana, sans-serif;
+        font-weight: bold;
+    }
+
+    #pathError {
+        display: block;
+        font-size: 14px;
+        color: black;
+        font-weight: normal;
+        margin: 6px;
+
+        &.error {
+            color: #b00;
+        }
+    }
+
+    .pickleSize {
+        float: right;
+    }
+
+    .pickleSize,
+    h2 {
+        font-size: 14px;
+        color: black;
+        margin: 2px;
+        font-weight: normal;
+    }
+
+    h3 {
+        font-size: 14px;
+        color: #9f6a00;
+        margin: 2px;
+    }
+
+    // ── Sections dépliables ───────────────────────────────────────────────────
+    h3.expander {
+        cursor: default;
+        padding: 1px;
+
+        &:hover {
+            background: #dfefdf;
+        }
+
+        svg {
+            vertical-align: middle;
+        }
+    }
+
+    h5.expander {
+        cursor: default;
+        padding: 1px;
+
+        &:hover {
+            background: #f8fff8;
+        }
+    }
+
+    input[type="checkbox"] {
+        vertical-align: sub;
+        margin-right: 0.25rem;
+    }
+
+    // ── Transactions ──────────────────────────────────────────────────────────
+    .transaction {
+        margin: 0;
+        padding-bottom: 1em;
+    }
+
+    h4.transaction {
+        margin: 0;
+        font-size: 14px;
+        font-weight: bold;
+        color: black;
+
+        &.paging {
+            text-align: right;
+        }
+
+        a.title:link,
+        a.title:visited {
+            display: block;
+            color: black;
+            text-decoration: none;
+            padding: 2px;
+        }
+
+        a.title:hover,
+        a.title:active {
+            color: #760;
+            background: #ffa;
+        }
+
+        a.subtitle {
+            float: right;
+            padding: 2px;
+            color: #003344;
+            font-size: 12px;
+            font-weight: normal;
+        }
+    }
+
+    .transaction .toolbox {
+        float: right;
+        padding: 4px;
+        display: none;
+    }
+
+    .transaction:hover .toolbox {
+        display: block;
+    }
+
+    // ── Valeurs tronquées ─────────────────────────────────────────────────────
+    .truncated {
+        background: #f44;
+        color: white;
+        margin: 2px;
+        padding: 0 1px;
+        border-radius: 2px;
+        cursor: pointer;
+    }
+
+    .tid-info {
+        color: #141;
+        margin-left: 2em;
+        padding: 1px;
+        background: #ffa;
+        border: 1px solid #fe0;
+    }
+
+    // ── Diff / erreurs ────────────────────────────────────────────────────────
+    .error,
+    .diff {
+        padding: 4px;
+        margin-left: 2em;
+        margin-bottom: 0;
+    }
+
+    .diff ol {
+        padding-top: 0;
+        padding-bottom: 0;
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .filtered {
+        margin-left: 2em;
+        padding-left: 4px;
+        font-size: 12px;
+        color: #444;
+    }
+
+    // ── Boutons « jsbutton » ──────────────────────────────────────────────────
+    .buttons {
+        padding: 4px;
+    }
+
+    .jsbutton {
+        color: green;
+        padding: 1px 4px;
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+
+    // ── États courant / dernier / focus ───────────────────────────────────────
+    .current {
+        background: #ffa;
+        border-bottom: 1px solid #fe0;
+        border-top: 1px solid #fe0;
+    }
+
+    .latest {
+        background: #ffa;
+        border-top: 1px solid #fe0;
+        margin-bottom: 0;
+    }
+
+    .focus {
+        background: #fca;
+        border-bottom: 1px solid #f80;
+        border-top: 1px solid #f80;
+    }
+
+    // ── Confirmation de rollback ──────────────────────────────────────────────
+    #confirmation {
+        margin-left: 2em;
+        margin-top: 1em;
+        font-weight: bold;
+
+        .message {
+            margin-bottom: 1ex;
+        }
+    }
+
+    // ── Marqueurs de diff (injectés dans le HTML rendu) ───────────────────────
+    .removed {
+        text-decoration: line-through;
+        color: #400;
+    }
+
+    .added {
+        color: #040;
+    }
+
+    .struct {
+        display: inline-block;
+        vertical-align: text-top;
+    }
+
+    a.objlink {
+        display: inline-block;
+        vertical-align: text-top;
+        padding: 0 0.25em;
+        text-decoration: none;
+
+        &:hover,
+        &:active {
+            background: #aaf;
+            border-radius: 3px;
+            color: white;
+            text-decoration: underline;
+        }
+    }
+}
