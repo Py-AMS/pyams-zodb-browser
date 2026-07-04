@@ -49,14 +49,49 @@ export interface ValueLink {
 }
 
 /**
+ * Entrée « mapping » : objet dont chaque clé est un libellé et chaque valeur
+ * une {@link RenderedFieldValue} (ou une liste de telles valeurs). Utilisé
+ * lorsque la valeur d'un attribut est un objet `{ clé: { label, action } }`
+ * (p. ex. index de catalogue), `{ clé: [{ label, action }, …] }` (p. ex.
+ * `_utility_registrations`) ou un mapping imbriqué `{ clé: { sousClé: … } }`.
+ * Le rendu est récursif ; une clé vide (`""`) n'affiche pas de préfixe.
+ */
+export interface ValueMapping {
+    [key: string]: RenderedFieldValue | RenderedFieldValue[];
+}
+
+/**
+ * Valeur « liste avec action globale » : une liste d'entrées `items` (chacune
+ * un mapping `{ libellé: ValueLink }` rendu sous la forme « Libellé : valeur »),
+ * l'ensemble de la liste étant éventuellement rendu comme un lien unique via
+ * la propriété `action`.
+ */
+/**
+ * Entrées de la liste : soit un mapping unique `{ libellé: ValueLink }`,
+ * soit une liste de tels mappings.
+ */
+export interface ValueList {
+    /** Entrées de la liste, affichées « Libellé : valeur » et séparées par des
+     *  sauts de ligne. */
+    items: ValueMapping | ValueMapping[];
+    /** Action de navigation appliquée à l'ensemble de la liste. Si absente/nulle,
+     *  la liste est affichée sans lien. */
+    action?: ValueAction | null;
+}
+
+/**
  * Valeur d'un attribut ou d'un élément de conteneur.
  *
  *  - `string` : fragment HTML « riche » pré-rendu par le serveur (rendu tel
  *    quel, gère les marqueurs `span.truncated`) ;
  *  - `ValueLink` : lien structuré (texte + action de navigation), pris en
- *    charge par le gestionnaire de navigation MyAMS.
+ *    charge par le gestionnaire de navigation MyAMS ;
+ *  - `ValueMapping` : objet `{ clé: ValueLink }`, la clé servant de libellé et
+ *    la valeur de lien de navigation ;
+ *  - `ValueList` : liste `{ items, action }` rendue « Libellé : valeur » avec un
+ *    lien unique portant sur l'ensemble.
  */
-export type RenderedFieldValue = string | ValueLink;
+export type RenderedFieldValue = string | ValueLink | ValueList | ValueMapping;
 
 /** Attribut d'un objet persistant. */
 export interface AttributeEntry {
