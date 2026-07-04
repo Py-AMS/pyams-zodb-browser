@@ -1,0 +1,66 @@
+{
+  "component": "pyams.zodbbrowser",
+  "props": {
+    "view": "history",
+    "linkAction": "content",
+    "pathToOidApi": "zodbbrowser_path_to_oid",
+    "truncatedApi": "zodbbrowser_truncated",
+    "title": "ZODB transactions",
+    "path": "",
+    "page": 0,
+    "lastPage": 5,
+    "requestedTid": "",
+    "historyTransactions": [
+      {
+        "utid": "0x03e9",
+        "index": 1,
+        "href": "#zodbbrowser_history?tid=0x03e9",
+        "timestamp": "2026-06-30 20:05:00",
+        "user": "admin",
+        "userLocation": "/",
+        "location": "/app/folder",
+        "requestType": "POST",
+        "description": "content update",
+        "current": true,
+        "summary": "2 objects changed",
+        "hidden": false,
+        "objects": [
+          {
+            "url": "#zodbbrowser?oid=0x42&tid=0x03e9",
+            "path": "/app/folder",
+            "classRepr": "<Folder>",
+            "repr": "<span class='struct'>&lt;Folder u'folder'&gt;</span>"
+          },
+          {
+            "url": "#zodbbrowser?oid=0x99&tid=0x03e9",
+            "path": "/app/folder/doc1",
+            "classRepr": "<Document>",
+            "repr": "<span class='struct'>&lt;Document u'doc1'&gt;</span>"
+          }
+        ]
+      },
+      {
+        "utid": "0x03e8",
+        "index": 0,
+        "href": "#zodbbrowser_history?tid=0x03e8",
+        "timestamp": "2026-06-30 20:00:00",
+        "user": "admin",
+        "userLocation": "/",
+        "location": "/app",
+        "requestType": "POST",
+        "description": "object creation",
+        "current": false,
+        "summary": "1 object changed",
+        "hidden": true,
+        "objects": [
+          {
+            "url": "#zodbbrowser?oid=0x42&tid=0x03e8",
+            "path": "/app/folder",
+            "classRepr": "<Folder>",
+            "repr": "<span class='struct'>&lt;Folder u'folder'&gt;</span>"
+          }
+        ]
+      }
+    ]
+  }
+}

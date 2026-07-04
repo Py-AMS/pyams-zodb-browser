@@ -1,0 +1,104 @@
+{
+  "component": "pyams.zodbbrowser",
+  "props": {
+    "view": "info",
+    "linkAction": "content",
+    "pathToOidApi": "zodbbrowser_path_to_oid",
+    "truncatedApi": "zodbbrowser_truncated",
+    "breadcrumbs": [
+      { "label": "Application", "target": "#zodbbrowser?oid=0x1" },
+      { "label": "folder", "target": "#zodbbrowser?oid=0x42" }
+    ],
+    "path": "/app/folder",
+    "objectType": "<class 'pyams_content.shared.common.Folder'>",
+    "pickleSize": 1234,
+    "latest": true,
+    "objectIdHex": "0x42",
+    "requestedTid": "",
+    "readonly": false,
+    "attributes": [
+      { "name": "title", "value": "<span class='struct'>u'My folder'</span>" },
+      { "name": "__name__", "value": "<span class='struct'>u'folder'</span>" },
+      {
+        "name": "__parent__",
+        "value": {
+          "label": "<Application>",
+          "action": {
+            "target": "#zodbbrowser?oid=0x1",
+            "type": "content",
+            "className": "objlink",
+            "title": "Browse parent object"
+          }
+        }
+      }
+    ],
+    "attributesError": "",
+    "items": [
+      {
+        "name": "doc1",
+        "value": {
+          "label": "<Document doc1>",
+          "action": {
+            "target": "#zodbbrowser?oid=0x99",
+            "className": "objlink",
+            "title": "Browse document doc1"
+          }
+        }
+      },
+      {
+        "name": "doc2",
+        "value": {
+          "label": "<Document doc2>",
+          "action": {
+            "target": "#zodbbrowser?oid=0x9a",
+            "className": "objlink",
+            "title": "Browse document doc2"
+          }
+        }
+      }
+    ],
+    "pickleData": "0: \\x80 PROTO      3\n2: c    GLOBAL     'pyams_content.shared.common Folder'\n...",
+    "transactions": [
+      {
+        "utid": "0x03e9",
+        "index": 1,
+        "href": "#zodbbrowser?oid=0x42&tid=0x03e9",
+        "recordHref": "#zodbbrowser_history?tid=0x03e9",
+        "timestamp": "2026-06-30 20:05:00",
+        "user": "admin",
+        "userLocation": "/",
+        "location": "/app/folder",
+        "requestType": "POST",
+        "description": "content update",
+        "current": false,
+        "diff": [
+          {
+            "name": "title",
+            "html": "<div class='diffitem'><strong>title</strong>: <span class='removed'>u'Old title'</span> <span class='added'>u'My folder'</span></div>"
+          }
+        ],
+        "rollback": { "oid": "66", "tid": "", "rtid": "0x03e9", "action": "zodbbrowser" }
+      },
+      {
+        "utid": "0x03e8",
+        "index": 0,
+        "href": "#zodbbrowser?oid=0x42&tid=0x03e8",
+        "recordHref": "#zodbbrowser_history?tid=0x03e8",
+        "timestamp": "2026-06-30 20:00:00",
+        "user": "admin",
+        "userLocation": "/",
+        "location": "/app/folder",
+        "requestType": "POST",
+        "description": "object creation",
+        "current": false,
+        "diff": [
+          {
+            "name": "__name__",
+            "html": "<div class='diffitem'><strong>__name__</strong>: <span class='added'>u'folder'</span></div>"
+          }
+        ],
+        "rollback": { "oid": "66", "tid": "", "rtid": "0x03e8", "action": "zodbbrowser" }
+      }
+    ]
+  }
+}
