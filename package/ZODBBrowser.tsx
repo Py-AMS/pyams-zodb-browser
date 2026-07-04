@@ -51,349 +51,6 @@ const DEFAULT_TRUNCATED_API = 'zodbbrowser_truncated';
 const GOTO_SHORTCUT_KEY = 'g';
 const ITEMS_AUTOCOLLAPSE_THRESHOLD = 30;
 
-// ─── Navigation interne ──────────────────────────────────────────────────────
-
-function navigateTo(target: string, type: NavActionType): void {
-    NavigationHandler.execute({ type, target });
-}
-
-/**
- * Construit une URL absolue à partir d'un endpoint relatif à la page courante.
- *
- * Les endpoints ZODB (`zodbbrowser_path_to_oid`, `zodbbrowser_truncated`) sont
- * résolus relativement à `window.location`, comme le faisait `fetch`. On produit
- * une URL absolue afin que l'ApiClient la cible directement, sans lui appliquer
- * son préfixe `baseUrl` (réservé aux endpoints relatifs de l'API MyAMS).
- */
-function resolveApiUrl(endpoint: string): string {
-    return new URL(endpoint, window.location.href).href;
-}
-
-interface NavLinkProps {
-    href: string;
-    action?: NavActionType;
-    className?: string;
-    title?: string;
-    children: React.ReactNode;
-}
-
-/** Lien interne déclenchant la navigation MyAMS (au lieu d'un rechargement). */
-function NavLink({ href, action, className, title, children }: NavLinkProps): React.ReactElement {
-    const onClick = useCallback(
-        (event: React.MouseEvent) => {
-            if (action) {
-                event.preventDefault();
-                navigateTo(href, action);
-            }
-        },
-        [href, action],
-    );
-    return (
-        <a href={href}
-           className={className}
-           title={title}
-           onClick={onClick}>
-            {children}
-        </a>
-    );
-}
-
-// ─── Valeur HTML rendue côté serveur (avec expansion des « truncated ») ──────
-
-interface RenderedValueProps {
-    html: string;
-    truncatedApi: string;
-    className?: string;
-    tag?: 'span' | 'div';
-}
-
-/**
- * Injecte un fragment HTML pré-rendu et gère le clic sur les marqueurs
- * `span.truncated` : récupère la valeur complète via l'endpoint serveur et
- * remplace le marqueur (comportement de `zodbbrowser_truncated` en v2).
- */
-function RenderedValue({ html, truncatedApi, className, tag = 'span' }: RenderedValueProps): React.ReactElement {
-    const ref = useRef<HTMLElement>(null);
-
-    useEffect(() => {
-        const root = ref.current;
-        if (!root) {
-            return;
-        }
-        const placeholders = root.querySelectorAll<HTMLElement>('span.truncated');
-        const cleanups: Array<() => void> = [];
-        placeholders.forEach((placeholder) => {
-            const handler = async (event: Event): Promise<void> => {
-                event.preventDefault();
-                const id = placeholder.getAttribute('id');
-                if (!id) {
-                    return;
-                }
-                try {
-                    const url = resolveApiUrl(`${truncatedApi}?id=${encodeURIComponent(id)}`);
-                    const { data } = await ApiClient.get<string>(url);
-                    placeholder.outerHTML = data;
-                } catch {
-                    /* on laisse le marqueur en place en cas d'échec */
-                }
-            };
-            placeholder.addEventListener('click', handler);
-            cleanups.push(() => placeholder.removeEventListener('click', handler));
-        });
-        return () => cleanups.forEach((cleanup) => cleanup());
-    }, [html, truncatedApi]);
-
-    const Tag = tag;
-    return (
-        <Tag
-            ref={ref as never}
-            className={className}
-            dangerouslySetInnerHTML={{ __html: html }}
-        />
-    );
-}
-
-// ─── Valeur d'attribut/élément (HTML riche ou lien structuré) ────────────────
-
-interface FieldValueProps {
-    value: RenderedFieldValue | RenderedFieldValue[];
-    truncatedApi: string;
-    linkAction: NavActionType;
-    /** Si vrai, les liens internes sont rendus comme texte (pas de `<a>`).
-     *  Utilisé lorsqu'un conteneur parent porte déjà un lien global. */
-    disableLinks?: boolean;
-}
-
-/**
- * Rend la valeur d'un attribut ou d'un élément (récursivement) :
- *  - tableau : valeurs séparées par « , » (les liens de label vide ou « None »
- *    sont ignorés) ;
- *  - chaîne : fragment HTML pré-rendu (via {@link RenderedValue}) ;
- *  - `ValueList` `{ items, action }` : liste « Libellé : valeur » avec lien global ;
- *  - `ValueLink` : lien structuré déclenchant la navigation MyAMS ;
- *  - `ValueMapping` : objet `{ clé: valeur }` rendu « clé : valeur » ligne par
- *    ligne, la valeur pouvant être elle-même un mapping (imbrication).
- */
-function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValueProps): React.ReactElement {
-    if (Array.isArray(value)) {
-        const items = value.filter((item) => !isEmptyLink(item));
-        return (
-            <>
-                {items.map((item, index) => (
-                    <React.Fragment key={index}>
-                        {index > 0 && <>,{" "}</>}
-                        <FieldValue value={item}
-                                    truncatedApi={truncatedApi}
-                                    linkAction={linkAction}
-                                    disableLinks={disableLinks} />
-                    </React.Fragment>
-                ))}
-            </>
-        );
-    }
-    if (typeof value === 'string') {
-        return <RenderedValue html={value}
-                              truncatedApi={truncatedApi} />;
-    }
-    // Structure « liste avec action globale » `{ items, action }` : chaque
-    // entrée d'`items` est rendue « Libellé : valeur » (séparées par des sauts
-    // de ligne) et l'ensemble de la liste porte le lien `action` s'il existe.
-    if (isValueList(value)) {
-        return <ValueListView list={value}
-                              truncatedApi={truncatedApi}
-                              linkAction={linkAction}
-                              disableLinks={disableLinks} />;
-    }
-    if (isValueLink(value)) {
-        return <ValueLinkView link={value}
-                              linkAction={linkAction}
-                              disableLinks={disableLinks} />;
-    }
-    // Objet « mapping » `{ clé: valeur }` (éventuellement imbriqué).
-    return <MappingView value={value}
-                        truncatedApi={truncatedApi}
-                        linkAction={linkAction}
-                        disableLinks={disableLinks} />;
-}
-
-/** Vrai si la valeur est un {@link ValueLink} dont le label est vide ou « None ». */
-function isEmptyLink(value: RenderedFieldValue): boolean {
-    return typeof value === 'object'
-        && value !== null
-        && !Array.isArray(value)
-        && typeof (value as ValueLink).label === 'string'
-        && ((value as ValueLink).label === '' || (value as ValueLink).label === 'None');
-}
-
-/** Vrai si la valeur (ou toutes les entrées d'un tableau) est un lien « vide ». */
-function valueIsEmpty(value: RenderedFieldValue | RenderedFieldValue[]): boolean {
-    if (Array.isArray(value)) {
-        return value.every((item) => isEmptyLink(item));
-    }
-    return isEmptyLink(value);
-}
-
-/**
- * Distingue un {@link ValueLink} (objet possédant une propriété `label` de
- * type chaîne) d'un objet « mapping » `{ clé: ValueLink }`.
- */
-function isValueLink(value: ValueLink | ValueMapping): value is ValueLink {
-    return typeof (value as ValueLink).label === 'string';
-}
-
-/**
- * Reconnaît la structure {@link ValueList} `{ items, action }` (présence d'une
- * propriété `items`, qu'il s'agisse d'un objet mapping unique ou d'un tableau).
- */
-function isValueList(value: ValueLink | ValueList | ValueMapping): value is ValueList {
-    return typeof value === 'object' && value !== null && 'items' in value;
-}
-
-// ─── Mapping récursif « clé : valeur » ───────────────────────────────────────
-
-interface MappingViewProps {
-    value: ValueMapping;
-    truncatedApi: string;
-    linkAction: NavActionType;
-    disableLinks?: boolean;
-}
-
-/**
- * Rend un {@link ValueMapping} : chaque entrée est affichée « clé : valeur »,
- * les lignes étant séparées par des sauts de ligne. Une clé vide (`""`) ou
- * « None » n'affiche pas de préfixe ; les entrées dont la valeur est vide
- * (liens de label vide ou « None ») sont ignorées. La valeur est rendue
- * récursivement, ce qui prend en charge les mappings imbriqués.
- */
-function MappingView({ value, truncatedApi, linkAction, disableLinks }: MappingViewProps): React.ReactElement {
-    const entries = Object.entries(value).filter(([, val]) => !valueIsEmpty(val));
-    return (
-        <div className="d-inline-block">
-            {entries.map(([key, val], index) => {
-                const showKey = key !== '' && key !== 'None';
-                return (
-                    <div className="d-flex flex-row align-items-start"
-                         key={index}>
-                        {index > 0 && <br />}
-                        {showKey && (
-                            <>
-                                <span dangerouslySetInnerHTML={{ __html: key }} />
-                                {': '}
-                            </>
-                        )}
-                        <FieldValue value={val}
-                                    truncatedApi={truncatedApi}
-                                    linkAction={linkAction}
-                                    disableLinks={disableLinks} />
-                    </div>
-                );
-            })}
-        </div>
-    );
-}
-
-// ─── Liste « Libellé : valeur » avec action globale ──────────────────────────
-
-interface ValueListViewProps {
-    list: ValueList;
-    truncatedApi: string;
-    linkAction: NavActionType;
-    disableLinks?: boolean;
-}
-
-/**
- * Rend une {@link ValueList} : chaque entrée de `items` (mapping éventuellement
- * imbriqué) est rendue récursivement « Libellé : valeur » via {@link FieldValue},
- * les entrées étant séparées par des sauts de ligne. L'ensemble de la liste est
- * enveloppé dans le lien `action` s'il est présent ; dans ce cas les liens
- * internes sont désactivés (pas de `<a>` imbriqués).
- */
-function ValueListView({ list, truncatedApi, linkAction, disableLinks }: ValueListViewProps): React.ReactElement {
-    const items = Array.isArray(list.items) ? list.items : [list.items];
-    const hasAction = !disableLinks && !!list.action;
-    const isEmpty = items.length === 0
-        || items.every((item) =>
-            typeof item === 'object' && item !== null && Object.keys(item).length === 0);
-    const content = isEmpty ? (
-        '[]'
-    ) : (
-        <>
-            {items.map((item, index) => (
-                <React.Fragment key={index}>
-                    {index > 0 && <br />}
-                    <FieldValue value={item}
-                                truncatedApi={truncatedApi}
-                                linkAction={linkAction}
-                                disableLinks={hasAction || disableLinks} />
-                </React.Fragment>
-            ))}
-        </>
-    );
-    if (!hasAction) {
-        return <div className="d-inline-block">{content}</div>;
-    }
-    return (
-        <NavLink href={list.action!.target}
-                 action={list.action!.type ?? linkAction}
-                 className={list.action!.className}
-                 title={list.action!.title}>
-            {content}
-        </NavLink>
-    );
-}
-
-// ─── Lien structuré (texte + action de navigation) ───────────────────────────
-
-interface ValueLinkViewProps {
-    link: ValueLink;
-    linkAction: NavActionType;
-    disableLinks?: boolean;
-}
-
-function ValueLinkView({ link, linkAction, disableLinks }: ValueLinkViewProps): React.ReactElement {
-    if (!link.action || disableLinks) {
-        return <span dangerouslySetInnerHTML={{ __html: link.label }} />;
-    }
-    return (
-        <NavLink
-            href={link.action.target}
-            action={link.action.type ?? linkAction}
-            className={link.action.className}
-            title={link.action.title}
-        >
-            <span dangerouslySetInnerHTML={{ __html: link.label }} />
-        </NavLink>
-    );
-}
-
-interface CollapsibleProps {
-    title: React.ReactNode;
-    level?: 'h3' | 'h5';
-    defaultCollapsed?: boolean;
-    children: React.ReactNode;
-}
-
-function Collapsible({ title, level = 'h3', defaultCollapsed = false, children }: CollapsibleProps): React.ReactElement {
-    const [collapsed, setCollapsed] = useState(defaultCollapsed);
-    const toggle = useCallback(() => setCollapsed((value) => !value), []);
-    const Heading = level;
-    return (
-        <>
-            <Heading className="expander"
-                     onClick={toggle}
-                     role="button">
-                <Icon name={collapsed ? 'fa6/FaChevronRight' : 'fa6/FaChevronDown'}
-                      size="0.8em" />
-                &nbsp;{title}
-            </Heading>
-            <div className="collapsible"
-                 style={collapsed ? { display: 'none' } : undefined}>
-                {children}
-            </div>
-        </>
-    );
-}
-
 // ─── En-tête commun avec champ « go to » ─────────────────────────────────────
 
 interface GoToHeadingProps {
@@ -573,6 +230,349 @@ function GoToHeading(props: GoToHeadingProps): React.ReactElement {
     );
 }
 
+// ─── Navigation interne ──────────────────────────────────────────────────────
+
+function navigateTo(target: string, type: NavActionType): void {
+    NavigationHandler.execute({ type, target });
+}
+
+/**
+ * Construit une URL absolue à partir d'un endpoint relatif à la page courante.
+ *
+ * Les endpoints ZODB (`zodbbrowser_path_to_oid`, `zodbbrowser_truncated`) sont
+ * résolus relativement à `window.location`, comme le faisait `fetch`. On produit
+ * une URL absolue afin que l'ApiClient la cible directement, sans lui appliquer
+ * son préfixe `baseUrl` (réservé aux endpoints relatifs de l'API MyAMS).
+ */
+function resolveApiUrl(endpoint: string): string {
+    return new URL(endpoint, window.location.href).href;
+}
+
+interface NavLinkProps {
+    href: string;
+    action?: NavActionType;
+    className?: string;
+    title?: string;
+    children: React.ReactNode;
+}
+
+/** Lien interne déclenchant la navigation MyAMS (au lieu d'un rechargement). */
+function NavLink({ href, action, className, title, children }: NavLinkProps): React.ReactElement {
+    const onClick = useCallback(
+        (event: React.MouseEvent) => {
+            if (action) {
+                event.preventDefault();
+                navigateTo(href, action);
+            }
+        },
+        [href, action],
+    );
+    return (
+        <a href={href}
+           className={className}
+           title={title}
+           onClick={onClick}>
+            {children}
+        </a>
+    );
+}
+
+// ─── Valeur HTML rendue côté serveur (avec expansion des « truncated ») ──────
+
+interface RenderedValueProps {
+    html: string;
+    truncatedApi: string;
+    className?: string;
+    tag?: 'span' | 'div';
+}
+
+/**
+ * Injecte un fragment HTML pré-rendu et gère le clic sur les marqueurs
+ * `span.truncated` : récupère la valeur complète via l'endpoint serveur et
+ * remplace le marqueur (comportement de `zodbbrowser_truncated` en v2).
+ */
+function RenderedValue({ html, truncatedApi, className, tag = 'span' }: RenderedValueProps): React.ReactElement {
+    const ref = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const root = ref.current;
+        if (!root) {
+            return;
+        }
+        const placeholders = root.querySelectorAll<HTMLElement>('span.truncated');
+        const cleanups: Array<() => void> = [];
+        placeholders.forEach((placeholder) => {
+            const handler = async (event: Event): Promise<void> => {
+                event.preventDefault();
+                const id = placeholder.getAttribute('id');
+                if (!id) {
+                    return;
+                }
+                try {
+                    const url = resolveApiUrl(`${truncatedApi}?id=${encodeURIComponent(id)}`);
+                    const { data } = await ApiClient.get<string>(url);
+                    placeholder.outerHTML = data;
+                } catch {
+                    /* on laisse le marqueur en place en cas d'échec */
+                }
+            };
+            placeholder.addEventListener('click', handler);
+            cleanups.push(() => placeholder.removeEventListener('click', handler));
+        });
+        return () => cleanups.forEach((cleanup) => cleanup());
+    }, [html, truncatedApi]);
+
+    const Tag = tag;
+    return (
+        <Tag
+            ref={ref as never}
+            className={className}
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
+    );
+}
+
+// ─── Valeur d'attribut/élément (HTML riche ou lien structuré) ────────────────
+
+interface FieldValueProps {
+    value: RenderedFieldValue | RenderedFieldValue[];
+    truncatedApi: string;
+    linkAction: NavActionType;
+    /** Si vrai, les liens internes sont rendus comme texte (pas de `<a>`).
+     *  Utilisé lorsqu'un conteneur parent porte déjà un lien global. */
+    disableLinks?: boolean;
+}
+
+/**
+ * Rend la valeur d'un attribut ou d'un élément (récursivement) :
+ *  - tableau : valeurs séparées par « , » (les liens de label vide ou « None »
+ *    sont ignorés) ;
+ *  - chaîne : fragment HTML pré-rendu (via {@link RenderedValue}) ;
+ *  - `ValueList` `{ items, action }` : liste « Libellé : valeur » avec lien global ;
+ *  - `ValueLink` : lien structuré déclenchant la navigation MyAMS ;
+ *  - `ValueMapping` : objet `{ clé: valeur }` rendu « clé : valeur » ligne par
+ *    ligne, la valeur pouvant être elle-même un mapping (imbrication).
+ */
+function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValueProps): React.ReactElement {
+    if (Array.isArray(value)) {
+        const items = value.filter((item) => !isEmptyLink(item));
+        return (
+            <>
+                {items.map((item, index) => (
+                    <div key={index}>
+                        {index > 0 && <>,{" "}</>}
+                        <FieldValue value={item}
+                                    truncatedApi={truncatedApi}
+                                    linkAction={linkAction}
+                                    disableLinks={disableLinks} />
+                    </div>
+                ))}
+            </>
+        );
+    }
+    if (typeof value === 'string') {
+        return <RenderedValue html={value}
+                              truncatedApi={truncatedApi} />;
+    }
+    // Structure « liste avec action globale » `{ items, action }` : chaque
+    // entrée d'`items` est rendue « Libellé : valeur » (séparées par des sauts
+    // de ligne) et l'ensemble de la liste porte le lien `action` s'il existe.
+    if (isValueList(value)) {
+        return <ValueListView list={value}
+                              truncatedApi={truncatedApi}
+                              linkAction={linkAction}
+                              disableLinks={disableLinks} />;
+    }
+    if (isValueLink(value)) {
+        return <ValueLinkView link={value}
+                              linkAction={linkAction}
+                              disableLinks={disableLinks} />;
+    }
+    // Objet « mapping » `{ clé: valeur }` (éventuellement imbriqué).
+    return <MappingView value={value}
+                        truncatedApi={truncatedApi}
+                        linkAction={linkAction}
+                        disableLinks={disableLinks} />;
+}
+
+/** Vrai si la valeur est un {@link ValueLink} dont le label est vide ou « None ». */
+function isEmptyLink(value: RenderedFieldValue): boolean {
+    return typeof value === 'object'
+        && value !== null
+        && !Array.isArray(value)
+        && typeof (value as ValueLink).label === 'string'
+        && ((value as ValueLink).label === '' || (value as ValueLink).label === 'None');
+}
+
+/** Vrai si la valeur (ou toutes les entrées d'un tableau) est un lien « vide ». */
+function valueIsEmpty(value: RenderedFieldValue | RenderedFieldValue[]): boolean {
+    if (Array.isArray(value)) {
+        return value.every((item) => isEmptyLink(item));
+    }
+    return isEmptyLink(value);
+}
+
+/**
+ * Distingue un {@link ValueLink} (objet possédant une propriété `label` de
+ * type chaîne) d'un objet « mapping » `{ clé: ValueLink }`.
+ */
+function isValueLink(value: ValueLink | ValueMapping): value is ValueLink {
+    return typeof (value as ValueLink).label === 'string';
+}
+
+/**
+ * Reconnaît la structure {@link ValueList} `{ items, action }` (présence d'une
+ * propriété `items`, qu'il s'agisse d'un objet mapping unique ou d'un tableau).
+ */
+function isValueList(value: ValueLink | ValueList | ValueMapping): value is ValueList {
+    return typeof value === 'object' && value !== null && 'items' in value;
+}
+
+// ─── Mapping récursif « clé : valeur » ───────────────────────────────────────
+
+interface MappingViewProps {
+    value: ValueMapping;
+    truncatedApi: string;
+    linkAction: NavActionType;
+    disableLinks?: boolean;
+}
+
+/**
+ * Rend un {@link ValueMapping} : chaque entrée est affichée « clé : valeur »,
+ * les lignes étant séparées par des sauts de ligne. Une clé vide (`""`) ou
+ * « None » n'affiche pas de préfixe ; les entrées dont la valeur est vide
+ * (liens de label vide ou « None ») sont ignorées. La valeur est rendue
+ * récursivement, ce qui prend en charge les mappings imbriqués.
+ */
+function MappingView({ value, truncatedApi, linkAction, disableLinks }: MappingViewProps): React.ReactElement {
+    const entries = Object.entries(value).filter(([, val]) => !valueIsEmpty(val));
+    return (
+        <div className="d-inline-block">
+            {'{'}
+            {entries.map(([key, val], index) => {
+                const showKey = key !== '' && key !== 'None';
+                return (
+                    <div className="d-flex flex-row align-items-start ps-3"
+                         key={index}>
+                        {index > 0 && <br />}
+                        {showKey && (
+                            <span className="me-1"
+                                  dangerouslySetInnerHTML={{ __html: `${key}:` }} />
+                        )}
+                        <FieldValue value={val}
+                                    truncatedApi={truncatedApi}
+                                    linkAction={linkAction}
+                                    disableLinks={disableLinks} />
+                    </div>
+                );
+            })}
+            {'}'}
+        </div>
+    );
+}
+
+// ─── Liste « Libellé : valeur » avec action globale ──────────────────────────
+
+interface ValueListViewProps {
+    list: ValueList;
+    truncatedApi: string;
+    linkAction: NavActionType;
+    disableLinks?: boolean;
+}
+
+/**
+ * Rend une {@link ValueList} : chaque entrée de `items` (mapping éventuellement
+ * imbriqué) est rendue récursivement « Libellé : valeur » via {@link FieldValue},
+ * les entrées étant séparées par des sauts de ligne. L'ensemble de la liste est
+ * enveloppé dans le lien `action` s'il est présent ; dans ce cas les liens
+ * internes sont désactivés (pas de `<a>` imbriqués).
+ */
+function ValueListView({ list, truncatedApi, linkAction, disableLinks }: ValueListViewProps): React.ReactElement {
+    const items = Array.isArray(list.items) ? list.items : [list.items];
+    const hasAction = !disableLinks && !!list.action;
+    const isEmpty = items.length === 0
+        || items.every((item) =>
+            typeof item === 'object' && item !== null && Object.keys(item).length === 0);
+    const content = isEmpty ? (
+        '[]'
+    ) : (
+        <>
+            {items.map((item, index) => (
+                <React.Fragment key={index}>
+                    {index > 0 && <br />}
+                    <FieldValue value={item}
+                                truncatedApi={truncatedApi}
+                                linkAction={linkAction}
+                                disableLinks={hasAction || disableLinks} />
+                </React.Fragment>
+            ))}
+        </>
+    );
+    if (!hasAction) {
+        return <div className="d-inline-block">{content}</div>;
+    }
+    return (
+        <NavLink href={list.action!.target}
+                 action={list.action!.type ?? linkAction}
+                 className={list.action!.className}
+                 title={list.action!.title}>
+            {content}
+        </NavLink>
+    );
+}
+
+// ─── Lien structuré (texte + action de navigation) ───────────────────────────
+
+interface ValueLinkViewProps {
+    link: ValueLink;
+    linkAction: NavActionType;
+    disableLinks?: boolean;
+}
+
+function ValueLinkView({ link, linkAction, disableLinks }: ValueLinkViewProps): React.ReactElement {
+    if (!link.action || disableLinks) {
+        return <span dangerouslySetInnerHTML={{ __html: link.label }} />;
+    }
+    return (
+        <NavLink
+            href={link.action.target}
+            action={link.action.type ?? linkAction}
+            className={link.action.className}
+            title={link.action.title}
+        >
+            <span dangerouslySetInnerHTML={{ __html: link.label }} />
+        </NavLink>
+    );
+}
+
+interface CollapsibleProps {
+    title: React.ReactNode;
+    level?: 'h3' | 'h5';
+    defaultCollapsed?: boolean;
+    children: React.ReactNode;
+}
+
+function Collapsible({ title, level = 'h3', defaultCollapsed = false, children }: CollapsibleProps): React.ReactElement {
+    const [collapsed, setCollapsed] = useState(defaultCollapsed);
+    const toggle = useCallback(() => setCollapsed((value) => !value), []);
+    const Heading = level;
+    return (
+        <>
+            <Heading className="expander"
+                     onClick={toggle}
+                     role="button">
+                <Icon name={collapsed ? 'fa6/FaChevronRight' : 'fa6/FaChevronDown'}
+                      size="0.8em" />
+                &nbsp;{title}
+            </Heading>
+            <div className="collapsible"
+                 style={collapsed ? { display: 'none' } : undefined}>
+                {children}
+            </div>
+        </>
+    );
+}
+
 // ─── Section « Attributes » avec filtrage ────────────────────────────────────
 
 interface AttributesSectionProps {
@@ -615,7 +615,7 @@ function AttributesSection(props: AttributesSectionProps): React.ReactElement | 
                                     checked={checked.has(attr.name)}
                                     onChange={() => onToggle(attr.name)}
                                 />
-                                <strong>{attr.name}</strong>:{' '}
+                                <strong className="me-1">{attr.name}:</strong>
                                 <FieldValue value={attr.value}
                                             truncatedApi={truncatedApi}
                                             linkAction={linkAction} />
@@ -668,7 +668,15 @@ function ItemsSection({
                     items.map((item, index) => (
                         <div className="d-flex flex-row align-items-start"
                              key={index}>
-                            <strong>{item.name}</strong>:{' '}
+                            <strong className="me-1">
+                                {typeof item.name === 'string' ? (
+                                    item.name
+                                ) : (
+                                    <FieldValue value={item.name}
+                                                truncatedApi={truncatedApi}
+                                                linkAction={linkAction} />
+                                )}:
+                            </strong>
                             <FieldValue value={item.value}
                                         truncatedApi={truncatedApi}
                                         linkAction={linkAction} />
@@ -732,7 +740,7 @@ function InfoTransaction(props: InfoTransactionProps): React.ReactElement {
                 <NavLink href={transaction.href}
                          action={linkAction}
                          className="title">
-                    #{transaction.index}:{' '}
+                    #{transaction.index}: {' '}
                     <span className="timestamp"
                           title="UTC">
                         {transaction.timestamp}
@@ -974,7 +982,7 @@ function HistoryTransactionRow({
                 <NavLink href={transaction.href}
                          action={linkAction}
                          className="title">
-                    #{transaction.index}:{' '}
+                    #{transaction.index}: {' '}
                     <span className="timestamp"
                           title="UTC">
                         {transaction.timestamp}

@@ -103,10 +103,11 @@ export interface AttributeEntry {
 
 /** Élément d'un conteneur (mapping, BTree…). */
 export interface ItemEntry {
-    /** Clé de l'élément (texte). */
-    name: string;
+    /** Clé de l'élément : texte simple, ou valeur structurée (lien, liste de
+     *  liens…) rendue via le même mécanisme que les valeurs. */
+    name: string | RenderedFieldValue | RenderedFieldValue[];
     /** Valeur rendue par le serveur (HTML riche ou lien structuré). */
-    value: RenderedFieldValue;
+    value: RenderedFieldValue | RenderedFieldValue[];
 }
 
 /** Ligne de différence (diff) au sein d'une transaction, en mode `info`. */
