@@ -18,12 +18,17 @@ __docformat__ = 'restructuredtext'
 
 from html import escape
 
-from pyams_zodb_browser.interfaces import IValueRenderer
-
+from pyams_zodb_browser.interfaces import IValueRenderer, IValueResult
 
 ADDED = 'added'
 REMOVED = 'removed'
 CHANGED = 'changed to'
+
+
+def get_label(key, tid):
+    """Get label from rendered value"""
+    result = IValueRenderer(key).render(tid, label_only=True)
+    return result.label if IValueResult.providedBy(result) else result.get('label', '???')
 
 
 def compare_dicts(new, old):
@@ -85,12 +90,12 @@ def compare_tuples_html(new, old, tid=None, indent=''):
     for oldval in removed:
         html.append(indent + '  <div class="diffitem %s">\n' % REMOVED)
         html.append(indent + '    %s %s\n' % (
-            REMOVED, IValueRenderer(oldval).render(tid)))
+            REMOVED, get_label(oldval, tid)))
         html.append(indent + '  </div>\n')
     for newval in added:
         html.append(indent + '  <div class="diffitem %s">\n' % ADDED)
         html.append(indent + '    %s %s\n' % (
-            ADDED, IValueRenderer(newval).render(tid)))
+            ADDED, get_label(newval, tid)))
         html.append(indent + '  </div>\n')
     if len(suffix) > 0:
         html.append(indent + '  <div class="diffitem %s">\n' % 'same')
@@ -114,7 +119,7 @@ def compare_dicts_html(new, old, tid=None, indent=''):
         if isinstance(key, str) and isascii(key):
             html.append(indent + '    <strong>%s</strong>: ' % escape(key))
         else:
-            html.append(indent + '    <strong>%s</strong>: ' % IValueRenderer(key).render(tid))
+            html.append(indent + '    <strong>%s</strong>: ' % get_label(key, tid))
         if (action == CHANGED and isinstance(oldvalue, dict) and isinstance(newvalue, dict)):
             html.append('dictionary changed:\n')
             html.append(compare_dicts_html(newvalue, oldvalue, tid, indent=indent + '    '))
@@ -128,7 +133,7 @@ def compare_dicts_html(new, old, tid=None, indent=''):
                 value = oldvalue
             else:
                 value = newvalue
-            html.append(IValueRenderer(value).render(tid))
+            html.append(get_label(value, tid))
             html.append('\n')
         html.append(indent + '  </div>\n')
     html.append(indent + '</div>\n')

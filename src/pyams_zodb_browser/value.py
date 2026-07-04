@@ -18,6 +18,8 @@ import collections
 import itertools
 import logging
 import re
+from dataclasses import dataclass, asdict
+from datetime import date, datetime, time
 from functools import partial
 from html import escape
 
@@ -30,9 +32,9 @@ from zope.interface import Interface
 from zope.interface.declarations import ProvidesClass
 
 from pyams_utils.adapter import adapter_config
+from pyams_utils.factory import factory_config, create_object
 from pyams_zodb_browser.history import get_object_history
-from pyams_zodb_browser.interfaces import IValueRenderer
-
+from pyams_zodb_browser.interfaces import IValueAction, IValueRenderer, IValueResult
 
 # Persistent has a __repr__ now that shows the OID, but it's shown poorly
 # (as a Python string full of backslash escapes) and includes lots of
@@ -80,6 +82,102 @@ def truncate(text):
     return id
 
 
+@factory_config(IValueAction)
+@dataclass
+class ValueAction:
+    """Value action"""
+    type: str = 'content'
+    target: str = None
+    class_name: str = None
+    title: str = None
+    
+    def to_dict(self):
+        return asdict(self)
+
+
+@factory_config(IValueResult)
+@dataclass
+class ValueResult:
+    """Value result"""
+    label: str = None
+    action: IValueAction = None
+    
+    def to_dict(self, label_only=False):
+        if label_only:
+            return self.label
+        return asdict(self)
+
+
+def get_rendered_value(value, tid=None, can_link=True, label_only=False):
+    if isinstance(value, (list, tuple, set, PersistentList)):
+        try:
+            result = value.__class__([
+                get_rendered_value(item, tid, can_link, label_only)
+                for item in value
+            ])
+        except TypeError:
+            result = value.__class__([
+                get_rendered_value(item, tid, can_link, label_only).label
+                for item in value
+            ])
+        if label_only:
+            result = str(result)
+        return result
+    if isinstance(value, (dict, PersistentMapping)):
+        result = dict({
+            get_rendered_value(key, tid, can_link, label_only=True): get_rendered_value(val, tid, can_link)
+            for key, val in sorted(value.items())
+            if key is not None
+        })
+        return result
+    result = IValueRenderer(value).render(tid, can_link)
+    if label_only:
+        if IValueResult.providedBy(result):
+            result = result.label
+        elif isinstance(result, dict):
+            result = result.get('label')
+    return result
+
+
+def create_value(value=None, **kwargs):
+    """Create a value result"""
+    if isinstance(value, str):
+        return create_object(IValueResult, label=value)
+    if isinstance(value, (int, float)):
+        return create_object(IValueResult, label=str(value))
+    if isinstance(value, (list, tuple, set, PersistentList)):
+        return value.__class__((
+            create_value(item)
+            for item in value
+        ))
+    if isinstance(value, (dict, PersistentMapping)):
+        return value.__class__({
+            create_value(key): create_value(val)
+            for key, val in value.items()
+        })
+    action = kwargs.pop('action', None)
+    if action is not None:
+        kwargs['action'] = create_object(IValueAction, **action)
+    return create_object(IValueResult, **kwargs)
+
+
+def extract_value(value):
+    """Extract value from a value result"""
+    if isinstance(value, (list, tuple, set, PersistentList)):
+        return [
+            extract_value(item)
+            for item in value
+        ]
+    if isinstance(value, (dict, PersistentMapping)):
+        return {
+            extract_value(key): extract_value(val)
+            for key, val in value.items()
+        }
+    if IValueResult.providedBy(value):
+        return value.label
+    return value
+
+
 @adapter_config(required=Interface,
                 provides=IValueRenderer)
 class GenericValue:
@@ -122,9 +220,9 @@ class GenericValue:
             except Exception:  # pylint: disable=broad-except
                 return '<unrepresentable>'
 
-    def render(self, tid=None, can_link=True, limit=200):  # pylint: disable=unused-argument
+    def render(self, tid=None, can_link=True, limit=200, label_only=False):  # pylint: disable=unused-argument
         """Value renderer"""
-        text = self._repr()
+        text = str(self.context) if isinstance(self.context, (str, int, float)) else self._repr()
         if len(text) > limit:
             id = truncate(text[limit:])  # pylint: disable=redefined-builtin,invalid-name
             text = '%s<span id="%s" class="truncated">...</span>' % (
@@ -138,27 +236,10 @@ class GenericValue:
                 pass
             else:
                 if n == 1:  # this is a crime against i18n, but oh well
-                    text += ' (%d item)' % n
+                    text += f' ({n} item)'
                 else:
-                    text += ' (%d items)' % n
-        return text
-
-
-def join_with_commas(html, open, close):  # pylint: disable=redefined-builtin
-    """Helper to join multiple html snippets into a struct."""
-    prefix = open + '<span class="struct">'
-    suffix = '</span>'
-    for n, item in enumerate(html):  # pylint: disable=invalid-name
-        if n == len(html) - 1:
-            trailer = close
-        else:
-            trailer = ','
-        if item.endswith(suffix):
-            item = item[:-len(suffix)] + trailer + suffix
-        else:
-            item += trailer
-        html[n] = item
-    return prefix + '<br />'.join(html) + suffix
+                    text += f' ({n} items)'
+        return create_value(text)
 
 
 @adapter_config(required=str,
@@ -169,53 +250,36 @@ class StringValue(GenericValue):
     def __init__(self, context):  # pylint: disable=super-init-not-called
         self.context = context
 
-    def render(self, tid=None, can_link=True, limit=200, threshold=4):  # pylint: disable=arguments-differ
+    def render(self, tid=None, can_link=True, limit=200, threshold=4, label_only=False):  # pylint: disable=arguments-differ
         if self.context.count('\n') <= threshold:
             return GenericValue.render(self, tid, can_link=can_link,
                                        limit=limit)
         if isinstance(self.context, str):
-            prefix = 'u'
             context = self.context
         else:
-            prefix = ''
             context = self.context.decode('latin-1').encode('ascii', 'backslashreplace')
-        lines = [re.sub(r'^[ \t]+',
-                        lambda m: '&nbsp;' * len(m.group(0).expandtabs()),
-                        escape(line))
-                 for line in context.splitlines()]
-        nl = '<br />'  # pylint: disable=invalid-name
-        if sum(map(len, lines)) > limit:
-            head = nl.join(lines[:5])
-            tail = nl.join(lines[5:])
-            id = truncate(tail)  # pylint: disable=redefined-builtin,invalid-name
-            return (prefix + "'<span class=\"struct\">" + head + nl
-                    + '<span id="%s" class="truncated">...</span>' % id
-                    + "'</span>")
-        return (prefix + "'<span class=\"struct\">" + nl.join(lines)
-                + "'</span>")
+        return create_value([
+            re.sub(r'^[ \t]+',
+                   lambda m: '&nbsp;' * len(m.group(0).expandtabs()), line)
+            for line in context.splitlines()
+        ])
 
 
-@adapter_config(required=tuple,
+@adapter_config(required=date,
                 provides=IValueRenderer)
-class TupleValue:
-    """Tuple renderer."""
-
+@adapter_config(required=time,
+                provides=IValueRenderer)
+@adapter_config(required=datetime,
+                provides=IValueRenderer)
+class DatetimeValue:
+    """Date/time/datetime renderer."""
+    
     def __init__(self, context):
         self.context = context
-
-    def render(self, tid=None, can_link=True, threshold=100):
+    
+    def render(self, tid=None, can_link=True, label_only=False):
         """Value renderer"""
-        html = []
-        for item in self.context:
-            html.append(IValueRenderer(item).render(tid, can_link))
-        if len(html) == 1:
-            html.append('')  # (item) -> (item, )
-        result = '(%s)' % ', '.join(html)
-        if len(result) > threshold or '<span class="struct">' in result:
-            if len(html) == 2 and html[1] == '':
-                return join_with_commas(html[:1], '(', ', )')
-            return join_with_commas(html, '(', ')')
-        return result
+        return create_value(self.context.isoformat())
 
 
 class IteratorValue:
@@ -227,23 +291,28 @@ class IteratorValue:
     def __init__(self, context):
         self.context = context
 
-    def render(self, tid=None, can_link=True, threshold=100):
+    def render(self, tid=None, can_link=True, threshold=100, label_only=False):
         """Value renderer"""
-        html = []
-        for item in self.context:
-            html.append(IValueRenderer(item).render(tid, can_link))
-        result = f"{self.open_marker}{', '.join(html)}{self.close_marker}"
-        if len(result) > threshold or '<span class="struct">' in result:
-            return join_with_commas(html, self.open_marker, self.close_marker)
-        return result
+        return get_rendered_value(self.context, tid, can_link, label_only)
 
     
-@adapter_config(required=list, provides=IValueRenderer)
+@adapter_config(required=list,
+                provides=IValueRenderer)
 class ListValue(IteratorValue):
     """List renderer"""
 
 
-@adapter_config(required=set, provides=IValueRenderer)
+@adapter_config(required=tuple,
+                provides=IValueRenderer)
+class TupleValue(IteratorValue):
+    """Tuple renderer"""
+    
+    open_marker = '('
+    close_marker = ')'
+
+
+@adapter_config(required=set,
+                provides=IValueRenderer)
 class SetValue(IteratorValue):
     """Set renderer"""
     
@@ -251,26 +320,21 @@ class SetValue(IteratorValue):
     close_marker = '}'
 
 
-@adapter_config(required=dict, provides=IValueRenderer)
+@adapter_config(required=dict,
+                provides=IValueRenderer)
 class DictValue:
     """Dict renderer."""
 
     def __init__(self, context):
         self.context = context
 
-    def render(self, tid=None, can_link=True, threshold=100):
+    def render(self, tid=None, can_link=True, threshold=100, label_only=False):
         """Value renderer"""
-        html = []
-        for key, value in sorted(self.context.items()):
-            html.append(IValueRenderer(key).render(tid, can_link) + ': ' +
-                        IValueRenderer(value).render(tid, can_link))
-        if (sum(map(len, html)) < threshold and
-                '<span class="struct">' not in ''.join(html)):
-            return '{%s}' % ', '.join(html)
-        return join_with_commas(html, '{', '}')
+        return get_rendered_value(self.context, tid, can_link, label_only)
 
 
-@adapter_config(required=Persistent, provides=IValueRenderer)
+@adapter_config(required=Persistent,
+                provides=IValueRenderer)
 class PersistentValue:
     """Persistent object renderer.
 
@@ -280,10 +344,12 @@ class PersistentValue:
     view_name = '#zodbbrowser'
     delegate_to = GenericValue
 
+    add_action = True
+
     def __init__(self, context):
         self.context = context
 
-    def render(self, tid=None, can_link=True):
+    def render(self, tid=None, can_link=True, label_only=False):
         """Value renderer"""
         obj = self.context
         url = '%s?oid=0x%x' % (self.view_name, u64(self.context._p_oid))  # pylint: disable=protected-access
@@ -298,22 +364,40 @@ class PersistentValue:
             except Exception:  # pylint: disable=broad-except
                 log.debug('Could not load old state for %s 0x%x',
                           self.context.__class__, u64(self.context._p_oid))  # pylint: disable=protected-access
-        value = self.delegate_to(obj).render(tid, can_link=False)
+        result = self.delegate_to(obj).render(tid, label_only=label_only)
         if can_link:
-            return '<a class="objlink" href="%s">%s</a>' % (escape(url), value)
-        return value
+            action = create_object(IValueAction, **{
+                'type': 'content',
+                'target': escape(url),
+                'class_name': 'objlink'
+            })
+            if self.add_action:
+                if IValueResult.providedBy(result):
+                    result.action = action
+                elif isinstance(result, dict):
+                    result['action'] = action
+            else:
+                result = {
+                    'items': result,
+                    'action': action
+                }
+        return result
 
 
-@adapter_config(required=PersistentMapping, provides=IValueRenderer)
+@adapter_config(required=PersistentMapping,
+                provides=IValueRenderer)
 class PersistentMappingValue(PersistentValue):
     """Persistent mapping value adapter"""
     delegate_to = DictValue
+    add_action = False
 
 
-@adapter_config(context=PersistentList, provides=IValueRenderer)
+@adapter_config(context=PersistentList,
+                provides=IValueRenderer)
 class PersistentListValue(PersistentValue):
     """Persistent list value adapter"""
     delegate_to = ListValue
+    add_action = False
 
 
 if PersistentMapping is PersistentDict:
@@ -331,6 +415,7 @@ if PersistentMapping is PersistentDict:
     class PersistentDictValue(PersistentValue):
         """Decoy to avoid ZCML errors while supporting both ZODB 3.8 and 3.9."""
         delegate_to = DictValue
+        add_action = False
 
 else:
     @adapter_config(required=PersistentDict,
@@ -338,6 +423,7 @@ else:
     class PersistentDictValue(PersistentValue):
         """Persistent dict value adapter"""
         delegate_to = DictValue
+        add_action = False
 
 
 @adapter_config(required=ProvidesClass,

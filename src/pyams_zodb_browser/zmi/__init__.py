@@ -14,17 +14,40 @@
 
 """
 
+from importlib.metadata import version
+from importlib.resources import files
+
+from fanstatic import Library
+
+from myams_js.component import BaseComponentRegistration
+from myams_js.interfaces import IComponentRegistration
+from pyams_utils.fanstatic import Resource
+from pyams_utils.registry import utility_config
+
 __docformat__ = 'restructuredtext'
 
-from fanstatic import Library, Resource
+
+pkg_dir = str(files(__package__) / 'resources')
+
+library = Library('pyams_zodb_browser', pkg_dir)
 
 
-library = Library('pyams_zodb_browser', 'resources')
+package_version = version('pyams_zodb_browser')
+
+zodbbrowser = Resource(library, 'dev/remoteEntry.js',
+                       minified='prod/remoteEntry.js',
+                       bottom=False,
+                       defer=True)
 
 
-zodbbrowser_css = Resource(library, 'css/zodbbrowser.css',
-                           minified='css/zodbbrowser.min.css')
-
-zodbbrowser = Resource(library, 'js/zodbbrowser.js',
-                       minified='js/zodbbrowser.min.js',
-                       depends=(zodbbrowser_css,))
+@utility_config(name='pyams.zodbbrowser',
+                provides=IComponentRegistration)
+class ZODBBrowserRegistration(BaseComponentRegistration):
+    """ZODB browser registration utility"""
+    
+    name = '@pyams/zodbbrowser'
+    resource = zodbbrowser
+    
+    components = {
+        './ZODBBrowser': 'pyams.zodbbrowser'
+    }

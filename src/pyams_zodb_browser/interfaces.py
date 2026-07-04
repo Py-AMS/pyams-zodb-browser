@@ -15,7 +15,8 @@
 """
 
 
-from zope.interface import Interface
+from zope.interface import Attribute, Interface
+from zope.schema import Choice, Object
 
 
 class IObjectHistory(Interface):
@@ -90,11 +91,34 @@ class IDatabaseHistory(Interface):
         """
 
 
+class IValueAction(Interface):
+    """Action to perform on attribute value."""
+
+    type = Choice(title='Action type',
+                  values=('redirect', 'content', 'modal'))
+    
+    href = Attribute('Target URL')
+    
+    class_name = Attribute('CSS class')
+    
+    title = Attribute('Title')
+
+
+class IValueResult(Interface):
+    """Result of attribute value rendering."""
+
+    label = Attribute('Label')
+
+    action = Object(title="Action",
+                    schema=IValueAction,
+                    required=False)
+
+
 class IValueRenderer(Interface):
     """Renderer of attribute values."""
 
-    def render(self, tid=None, can_link=True):
-        """Render object value to HTML.
+    def render(self, tid=None, can_link=True, label_only=False) -> IValueResult | list[IValueResult]:
+        """Render object value.
 
         Hyperlinks to other persistent objects will be limited to versions
         at or older than the specified transaction id (``tid``).

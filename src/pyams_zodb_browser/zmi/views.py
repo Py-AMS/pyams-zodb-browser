@@ -29,33 +29,34 @@ import transaction
 from ZODB.POSException import POSKeyError
 from ZODB.utils import oid_repr, p64, tid_repr, u64
 from persistent import Persistent, TimeStamp
+from persistent.list import PersistentList
+from persistent.mapping import PersistentMapping
 from persistent.timestamp import TimeStamp
 from pyramid.httpexceptions import HTTPFound
 from pyramid.view import view_config
 from zope.exceptions import UserError
 from zope.interface import Interface, implementer
 
+from myams_js.interfaces import IContentUIConfiguration
 from pyams_layer.interfaces import IPyAMSLayer
 from pyams_pagelet.pagelet import pagelet_config
 from pyams_security.interfaces.base import MANAGE_SYSTEM_PERMISSION
 from pyams_site.interfaces import PYAMS_APPLICATION_DEFAULT_NAME, PYAMS_APPLICATION_SETTINGS_KEY
 from pyams_skin.interfaces.view import IInnerPage
 from pyams_template.template import template_config
-from pyams_utils.adapter import ContextRequestAdapter
+from pyams_utils.adapter import ContextRequestAdapter, adapter_config
 from pyams_utils.property import cached_property
+from pyams_utils.url import absolute_url
 from pyams_viewlet.viewlet import viewlet_config
 from pyams_zmi.interfaces import IAdminLayer
 from pyams_zmi.interfaces.viewlet import IControlPanelMenu
 from pyams_zmi.zmi.viewlet.menu import NavigationMenuItem
+from pyams_zodb_browser import _
 from pyams_zodb_browser.diff import compare_dicts_html
-from pyams_zodb_browser.history import ZODBObjectHistory, get_object_history
-from pyams_zodb_browser.interfaces import IDatabaseHistory, IValueRenderer
+from pyams_zodb_browser.history import get_object_history
+from pyams_zodb_browser.interfaces import IDatabaseHistory, IValueAction, IValueRenderer, IValueResult
 from pyams_zodb_browser.state import ZODBObjectState
 from pyams_zodb_browser.value import TRUNCATIONS, prune_truncations
-
-
-from pyams_zodb_browser import _
-
 
 LOGGER = logging.getLogger('PyAMS (zodbbrowser)')
 
@@ -130,6 +131,32 @@ def get_full_request_url(request):
     return request.url
 
 
+def get_rendered_attribute(value, label_only=False):
+    """Value renderer"""
+    print(f' >>> rendered_attribute({value})')
+    if isinstance(value, (list, tuple, set, PersistentList)):
+        result = [
+            get_rendered_attribute(val, label_only)
+            for val in value
+        ]
+        print(f'   < result(ra-142): {result}')
+        return result
+    if isinstance(value, (dict, PersistentMapping)):
+        result = {
+            get_rendered_attribute(key, label_only=True): get_rendered_attribute(val)
+            for key, val in value.items()
+        }
+        print(f'   < result(ra-149): {result}')
+        return result
+    result = value
+    if IValueResult.providedBy(result):
+        result = result.to_dict(label_only)
+    elif IValueAction.providedBy(result):
+        result = result.to_dict()
+    print(f'   < result(ra-156): {result}')
+    return result
+
+
 class ZODBObjectAttribute:
     """Object attributes"""
 
@@ -140,11 +167,13 @@ class ZODBObjectAttribute:
 
     def rendered_name(self):
         """Attribute name renderer"""
-        return IValueRenderer(self.name).render(self.tid)
+        result = IValueRenderer(self.name).render(self.tid, label_only=True)
+        return get_rendered_attribute(result, label_only=True)
 
     def rendered_value(self):
         """Attribute value renderer"""
-        return IValueRenderer(self.value).render(self.tid)
+        result = IValueRenderer(self.value).render(self.tid)
+        return get_rendered_attribute(result)
 
     def __repr__(self):
         return '%s(%r, %r, %r)' % (self.__class__.__name__, self.name,
@@ -393,7 +422,7 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
                 continue
             if not here.endswith('/'):
                 here += '/'
-            here += step.encode('utf-8')
+            here += step
             try:
                 child = obj[step]
             except Exception:
@@ -436,8 +465,8 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
                 breadcrumbs.append(('/ ', url))
                 seen_root = True
             else:
-                if breadcrumbs:
-                    breadcrumbs.append((' / ', None))
+                # if breadcrumbs:
+                #     breadcrumbs.append((' / ', None))
                 if not state.get_name() and state.get_parent_state() is None:
                     # not using hex() because we don't want L suffixes for
                     # 64-bit values
@@ -492,16 +521,21 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
         attrs = self.state.list_attributes()
         if attrs is None:
             return None
-        return [ZODBObjectAttribute(name, value, self.state.requested_tid)
-                for name, value in sorted(attrs)]
+        return [
+            ZODBObjectAttribute(name, value, self.state.requested_tid)
+            for name, value in sorted(attrs)
+            if name or value
+        ]
 
     def list_items(self):
         self.debug_mark('- rendering items')
         items = self.state.list_items()
         if items is None:
             return None
-        return [ZODBObjectAttribute(name, value, self.state.requested_tid)
-                for name, value in items]
+        return [
+            ZODBObjectAttribute(name, value, self.state.requested_tid)
+            for name, value in items
+        ]
 
     def _load_historical_state(self):
         results = []
@@ -542,17 +576,17 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
                        self.state.requested_tid is not None)
             curState = state[n]['state']
             oldState = state[n + 1]['state']
-            diff = compare_dicts_html(curState, oldState, d['tid'])
+            # diff = compare_dicts_html(curState, oldState, d['tid'])
 
             results.append(dict(utid=u64(d['tid']),
                                 href=url,
                                 current=current,
                                 error=state[n]['error'],
-                                diff=diff,
+                                # diff=diff,
                                 user_id=user_id,
                                 user_location=user_location,
                                 utc_timestamp=utc_timestamp,
-                                local_timestamp=local_timestamp, **d))
+                                local_timestamp=local_timestamp))
 
         # number in reverse order
         for i in range(len(results)):
@@ -566,8 +600,62 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
         return tid_repr(tid)
 
 
+@adapter_config(required=(ZODBInfoView, IPyAMSLayer),
+                provides=IContentUIConfiguration)
+class ZODBInfoViewUIConfiguration:
+    """ZODB info view UI configuration"""
+    
+    def __init__(self, view, request):
+        self.view = view
+        self.request = request
+        
+    @property
+    def ui_configuration(self):
+        """UI configuration getter"""
+        view = self.view
+        request = self.request
+        return {
+            'component': 'pyams.zodbbrowser',
+            'props': {
+                'view': 'info',
+                'link_action': 'content',
+                'path_to_oid_api': absolute_url(view.context, request, 'zodbbrowser_path_to_oid'),
+                'truncated_api': absolute_url(view.context, request, 'zodbbrowser_truncated'),
+                'breadcrumbs': [
+                    {
+                        'label': name,
+                        'target': url
+                    }
+                    for name, url in view.get_breadcrumbs()
+                ],
+                'path': view.get_path(),
+                'object_type': view.get_object_type(),
+                'pickle_size': view.get_pickle_size(),
+                'latest': view.latest,
+                'object_id_hex': '0x42',
+                'requested_tid': view.get_state_tid(),
+                'readonly': False,
+                'attributes': [
+                    {
+                        'name': attribute.rendered_name(),
+                        'value': attribute.rendered_value()
+                    }
+                    for attribute in view.list_attributes() or ()
+                ],
+                'items': [
+                    {
+                        'name': item.rendered_name(),
+                        'value': item.rendered_value(),
+                    }
+                    for item in view.list_items() or ()
+                ],
+                'pickle_data': view.get_disassembled_pickle_data()
+            }
+        }
+
+
 @view_config(name='zodbbrowser_path_to_oid', context=Interface, request_type=IPyAMSLayer,
-             permission=MANAGE_SYSTEM_PERMISSION, renderer='json', xhr=True)
+             permission=MANAGE_SYSTEM_PERMISSION, renderer='json')
 class PathToOidView(ZODBInfoView):
 
     def __call__(self):
@@ -576,7 +664,7 @@ class PathToOidView(ZODBInfoView):
 
 
 @view_config(name='zodbbrowser_truncated', context=Interface, request_type=IPyAMSLayer,
-             permission=MANAGE_SYSTEM_PERMISSION, renderer='json', xhr=True)
+             permission=MANAGE_SYSTEM_PERMISSION, renderer='json')
 class TruncatedView(ZODBInfoView):
 
     def __call__(self):
