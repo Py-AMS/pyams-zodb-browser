@@ -1,0 +1,103 @@
+#
+# Copyright (c) 2015-2019 Thierry Florac <tflorac AT ulthar.net>
+# All Rights Reserved.
+#
+# This software is subject to the provisions of the Zope Public License,
+# Version 2.1 (ZPL).  A copy of the ZPL should accompany this distribution.
+# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY AND ALL EXPRESS OR IMPLIED
+# WARRANTIES ARE DISCLAIMED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF TITLE, MERCHANTABILITY, AGAINST INFRINGEMENT, AND FITNESS
+# FOR A PARTICULAR PURPOSE.
+#
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyams_zodb_browser"
+version = "3.0.0"
+description = "PyAMS ZODB browser package"
+readme = {file = "docs/README.rst", content-type = "text/x-rst"}
+license = {text = "ZPL"}
+authors = [
+    {name = "Thierry Florac", email = "tflorac@ulthar.net"},
+]
+keywords = ["Pyramid", "PyAMS"]
+classifiers = [
+    "License :: OSI Approved :: Zope Public License",
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python",
+    "Framework :: Pyramid",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "ZODB",
+    "fanstatic",
+    "persistent",
+    "pyams_layer",
+    "pyams_pagelet",
+    "pyams_security",
+    "pyams_site",
+    "pyams_skin",
+    "pyams_template",
+    "pyams_utils",
+    "pyams_viewlet",
+    "pyams_zmi",
+    "pyramid >= 2.0.0",
+    "transaction",
+    "zope.component",
+    "zope.container",
+    "zope.exceptions",
+    "zope.interface",
+    "zope.traversing",
+]
+
+[project.optional-dependencies]
+test = [
+    "cffi",
+    "pyramid_zcml",
+]
+
+[project.urls]
+Homepage = "https://pyams.readthedocs.io"
+
+[project.entry-points."fanstatic.libraries"]
+pyams_zodb_browser = "pyams_zodb_browser.zmi:library"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyams_zodb_browser"]
+exclude = [
+    "src/pyams_zodb_browser/zmi/resources/**",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/",
+    "docs/",
+    "MANIFEST.in",
+]
+
+[tool.hatch.build]
+include = [
+    "*.zcml",
+    "*.txt",
+    "*.pt",
+    "*.pot",
+    "*.po",
+    "*.mo",
+    "*.png",
+    "*.gif",
+    "*.jpeg",
+    "*.jpg",
+    "*.css",
+    "*.js",
+    "*.mjs",
+]
+
+[tool.hatch.build.targets.sdist.force-include]
+"src/pyams_zodb_browser/zmi/resources" = "src/pyams_zodb_browser/zmi/resources"
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/pyams_zodb_browser/zmi/resources" = "src/pyams_zodb_browser/zmi/resources"
