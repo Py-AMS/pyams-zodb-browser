@@ -4,7 +4,7 @@ import path from 'node:path';
 import pkg from './package.json' with { type: 'json' };
 
 // ─── Chemin vers les shims MyAMS (copie locale ou sous-module git) ────────────
-// Pour un projet externe : copier le dossier _shared depuis myams_v4/packages/extensions/_shared/
+// Pour un projet externe : copier le dossier _shared depuis myams_js/packages/extensions/_shared/
 // ou pointer vers celui-ci si le monorepo est disponible en local.
 const sharedDir = path.resolve(__dirname, 'shims');
 
