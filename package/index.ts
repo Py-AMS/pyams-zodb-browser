@@ -1,11 +1,11 @@
 /**
- * Point d'entrée de l'extension pyams_zodb_browser.
+ * Entry point of the pyams_zodb_browser extension.
  *
- * Enregistre le composant ZODBBrowser dans le ComponentRegistry MyAMS
- * sous la clé 'pyams.zodbbrowser'.
+ * Registers the ZODBBrowser component in the MyAMS ComponentRegistry under the
+ * 'pyams.zodbbrowser' key.
  *
- * Le serveur le référence via `@ui_config(component='pyams.zodbbrowser')`,
- * et lui transmet sa configuration JSON (voir package/types.ts) :
+ * The server references it via `@ui_config(component='pyams.zodbbrowser')`,
+ * and passes it its JSON configuration (see package/types.ts):
  * { "component": "pyams.zodbbrowser", "props": { "view": "info", ... } }
  */
 import { ComponentRegistry } from '@myams/core/all';

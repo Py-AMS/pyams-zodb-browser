@@ -1,6 +1,6 @@
 /**
- * Shim react-i18next pour les extensions MyAMS.
- * Résout react-i18next depuis le scope global (fourni par le host webpack).
+ * react-i18next shim for MyAMS extensions.
+ * Resolves react-i18next from the global scope (provided by the webpack host).
  */
 const ReactI18next = window.__myams_shared__.ReactI18next;
 export default ReactI18next;

@@ -1,6 +1,6 @@
 /**
- * Shim React pour les extensions MyAMS.
- * Résout React depuis le scope global (fourni par le host webpack).
+ * React shim for MyAMS extensions.
+ * Resolves React from the global scope (provided by the webpack host).
  */
 const React = window.__myams_shared__.React;
 export default React;

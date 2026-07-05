@@ -1,13 +1,13 @@
 /**
- * Shim complet pour @myams/core — résolu depuis window.__myams_shared__ fourni par le host.
+ * Full shim for @myams/core — resolved from window.__myams_shared__ provided by the host.
  *
- * Ce fichier est utilisé par les extensions (internes ou externes à MyAMS) pour accéder
- * à tous les composants et systèmes du core sans les rebundler.
+ * This file is used by extensions (internal or external to MyAMS) to access
+ * all core components and systems without rebundling them.
  *
- * Usage dans vite.config.ts de l'extension :
+ * Usage in the extension's vite.config.ts:
  *   { find: /^@myams\/core$/, replacement: '/path/to/myams-core-shim.mjs' }
- * (note: ce shim doit être aliasé sur un sous-chemin, pas sur '@myams/core' exact
- *  qui est externalisé par rollup — voir documentation)
+ * (note: this shim must be aliased on a sub-path, not on the exact '@myams/core'
+ *  which is externalized by rollup — see documentation)
  */
 const shared = window.__myams_shared__;
 

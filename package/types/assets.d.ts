@@ -1,8 +1,8 @@
 /**
- * Déclarations TypeScript pour les imports d'assets non-JS.
+ * TypeScript declarations for non-JS asset imports.
  *
- * L'import `*.scss?inline` retourne la feuille de style compilée (CSS)
- * sous forme de chaîne de caractères, prête à être injectée dans le DOM.
+ * The `*.scss?inline` import returns the compiled stylesheet (CSS) as a
+ * string, ready to be injected into the DOM.
  */
 declare module '*.scss?inline' {
     const css: string;

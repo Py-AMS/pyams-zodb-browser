@@ -1,12 +1,12 @@
 /**
- * Déclarations TypeScript pour @myams/core/all
+ * TypeScript declarations for @myams/core/all
  *
- * Ce fichier expose les types des composants et systèmes MyAMS accessibles
- * depuis une extension externe via le shim myams-core-shim.mjs.
+ * This file exposes the types of the MyAMS components and systems accessible
+ * from an external extension through the myams-core-shim.mjs shim.
  *
- * IMPORTANT : toujours importer depuis '@myams/core/all', jamais depuis '@myams/core' directement,
- * car le chemin exact '@myams/core' ne peut pas être aliasé dans Rollup/Vite
- * (il est intercepté par rollupOptions.external avant la résolution d'alias).
+ * IMPORTANT: always import from '@myams/core/all', never from '@myams/core' directly,
+ * because the exact path '@myams/core' cannot be aliased in Rollup/Vite
+ * (it is intercepted by rollupOptions.external before alias resolution).
  */
 
 declare module '@myams/core/all' {
@@ -14,43 +14,43 @@ declare module '@myams/core/all' {
 
     // ─── Systems ─────────────────────────────────────────────────────────────
 
-    /** Registre de composants dynamiques. */
+    /** Dynamic component registry. */
     export const ComponentRegistry: {
         register(key: string, component: ComponentType<unknown>): void;
         resolve(key: string): ComponentType<unknown> | undefined;
     };
 
-    /** Bus d'événements typé. */
+    /** Typed event bus. */
     export const EventBus: {
         on<T>(event: string, handler: (payload: T) => void): () => void;
         emit<T>(event: string, payload: T): void;
         off(event: string, handler: (payload: unknown) => void): void;
     };
 
-    /** Chargement et cache des configurations UI serveur. */
+    /** Loading and caching of server UI configurations. */
     export const ConfigLoader: {
         load<T>(url: string): Promise<T>;
         invalidate(url: string): void;
     };
 
-    /** Gestionnaire de thèmes CSS. */
+    /** CSS theme manager. */
     export const ThemeManager: {
         register(theme: { id: string; label: string; stylesheetUrl: string; source?: string }): void;
         apply(themeId: string): void;
         getCurrent(): string;
     };
 
-    /** Rendu dynamique de configurations JSON. */
+    /** Dynamic rendering of JSON configurations. */
     export const DynamicRenderer: {
         render(config: unknown): ReactElement | null;
     };
 
-    /** Charge les extensions distantes (Module Federation). */
+    /** Loads remote extensions (Module Federation). */
     export const ExtensionLoader: {
         resolve(key: string): Promise<ComponentType<unknown>>;
     };
 
-    /** Réponse générique renvoyée par l'ApiClient. */
+    /** Generic response returned by the ApiClient. */
     export interface ApiResponse<T> {
         data: T;
         status: number;
@@ -58,19 +58,19 @@ declare module '@myams/core/all' {
     }
 
     /**
-     * Client HTTP avec gestion centralisée des réponses API.
+     * HTTP client with centralized handling of API responses.
      *
-     * Prend en charge l'authentification (en-tête `Authorization`, refresh
-     * silencieux du token sur 401) et la protection CSRF. Les URLs relatives
-     * sont préfixées par le `baseUrl` configuré (`/api` par défaut) ; passer une
-     * URL absolue (`http(s)://…`) pour cibler un endpoint hors de ce préfixe.
+     * Handles authentication (`Authorization` header, silent token refresh on
+     * 401) and CSRF protection. Relative URLs are prefixed with the configured
+     * `baseUrl` (`/api` by default); pass an absolute URL (`http(s)://…`) to
+     * target an endpoint outside of this prefix.
      */
     export const ApiClient: {
         get<T>(url: string): Promise<ApiResponse<T>>;
         post<T>(url: string, data: Record<string, unknown>): Promise<ApiResponse<T>>;
     };
 
-    /** Gestion de la navigation (URL, historique, menu actif). */
+    /** Navigation management (URL, history, active menu). */
     export const NavigationHandler: {
         execute(action: {
             type: 'redirect' | 'content' | 'modal' | 'api' | 'emit';
@@ -84,7 +84,7 @@ declare module '@myams/core/all' {
         getLastNavActive(): { path: string[]; target: string } | null;
     };
 
-    /** Enregistre un composant dans le registre et déclenche son enregistrement. */
+    /** Registers a component in the registry and triggers its registration. */
     export function registerComponent(key: string, component: ComponentType<unknown>): void;
 
     // ─── Common components ────────────────────────────────────────────────────

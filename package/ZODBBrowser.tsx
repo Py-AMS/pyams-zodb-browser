@@ -1,18 +1,15 @@
 /**
- * ZODBBrowser — Navigateur ZODB pour PyAMS (extension MyAMS v4).
+ * ZODBBrowser — ZODB browser for PyAMS (MyAMS v4 extension).
  *
- * Réimplémentation React du module jQuery `zodbbrowser.js` de PyAMS v2.
- * Le composant est désormais alimenté par une configuration JSON (voir
- * `types.ts`) au lieu des templates Chameleon serveur. Il reproduit les
- * fonctionnalités historiques :
+ * React reimplementation of the PyAMS v2 jQuery module `zodbbrowser.js`.
+ * The component is now driven by a JSON configuration (see `types.ts`)
+ * instead of server-side Chameleon templates. It reproduces the historical
+ * features:
  *
- *  - navigation « go to » (résolution chemin → oid, raccourci clavier « g ») ;
- *  - sections dépliables/repliables (attributs, éléments, pickle, historique) ;
- *  - filtrage de l'historique par attribut (tout afficher / tout masquer) ;
- *  - repli automatique des listes d'éléments trop longues ;
- *  - retour arrière (rollback) avec confirmation ;
- *  - expansion à la demande des valeurs tronquées ;
- *  - liste paginée des transactions de la base (mode `history`).
+ *  - "go to" navigation (path → oid resolution, "g" keyboard shortcut);
+ *  - collapsible/expandable sections (attributes, items, pickle, history);
+ *  - automatic collapsing of overly long item lists;
+ *  - on-demand expansion of truncated values;
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,18 +18,17 @@ import styles from './styles/ZODBBrowser.scss?inline';
 import type {
     AttributeEntry,
     BreadcrumbItem,
-    HistoryTransaction,
     ItemEntry,
     NavActionType,
     RenderedFieldValue,
-    TransactionEntry,
     ValueLink,
     ValueList,
     ValueMapping,
     ZODBBrowserProps,
 } from './types.ts';
 
-// ─── Injection de la feuille de style auto-portée ────────────────────────────
+
+// ─── Self-contained stylesheet injection ─────────────────────────────────────
 const STYLE_ID = 'pyams-zodbbrowser-styles';
 
 function injectStylesheet(): void {
@@ -45,13 +41,13 @@ function injectStylesheet(): void {
     document.head.appendChild(style);
 }
 
-// ─── Valeurs par défaut des endpoints serveur ────────────────────────────────
+// ─── Default values for server endpoints ─────────────────────────────────────
 const DEFAULT_PATH_TO_OID_API = 'zodbbrowser_path_to_oid';
 const DEFAULT_TRUNCATED_API = 'zodbbrowser_truncated';
 const GOTO_SHORTCUT_KEY = 'g';
 const ITEMS_AUTOCOLLAPSE_THRESHOLD = 30;
 
-// ─── En-tête commun avec champ « go to » ─────────────────────────────────────
+// ─── Common heading with "go to" field ───────────────────────────────────────
 
 interface GoToHeadingProps {
     breadcrumbs?: BreadcrumbItem[];
@@ -94,7 +90,7 @@ function GoToHeading(props: GoToHeadingProps): React.ReactElement {
         }
     }, [editing]);
 
-    // Raccourci clavier global « g » pour ouvrir le champ de saisie.
+    // Global "g" keyboard shortcut to open the input field.
     useEffect(() => {
         const onKeyPress = (event: KeyboardEvent): void => {
             const tag = (event.target as HTMLElement | null)?.tagName;
@@ -230,19 +226,19 @@ function GoToHeading(props: GoToHeadingProps): React.ReactElement {
     );
 }
 
-// ─── Navigation interne ──────────────────────────────────────────────────────
+// ─── Internal navigation ──────────────────────────────────────────────────────
 
 function navigateTo(target: string, type: NavActionType): void {
     NavigationHandler.execute({ type, target });
 }
 
 /**
- * Construit une URL absolue à partir d'un endpoint relatif à la page courante.
+ * Builds an absolute URL from an endpoint relative to the current page.
  *
- * Les endpoints ZODB (`zodbbrowser_path_to_oid`, `zodbbrowser_truncated`) sont
- * résolus relativement à `window.location`, comme le faisait `fetch`. On produit
- * une URL absolue afin que l'ApiClient la cible directement, sans lui appliquer
- * son préfixe `baseUrl` (réservé aux endpoints relatifs de l'API MyAMS).
+ * ZODB endpoints (`zodbbrowser_path_to_oid`, `zodbbrowser_truncated`) are
+ * resolved relative to `window.location`, as `fetch` used to do. We produce
+ * an absolute URL so that the ApiClient targets it directly, without applying
+ * its `baseUrl` prefix (reserved for relative MyAMS API endpoints).
  */
 function resolveApiUrl(endpoint: string): string {
     return new URL(endpoint, window.location.href).href;
@@ -256,7 +252,7 @@ interface NavLinkProps {
     children: React.ReactNode;
 }
 
-/** Lien interne déclenchant la navigation MyAMS (au lieu d'un rechargement). */
+/** Internal link triggering MyAMS navigation (instead of a page reload). */
 function NavLink({ href, action, className, title, children }: NavLinkProps): React.ReactElement {
     const onClick = useCallback(
         (event: React.MouseEvent) => {
@@ -277,7 +273,7 @@ function NavLink({ href, action, className, title, children }: NavLinkProps): Re
     );
 }
 
-// ─── Valeur HTML rendue côté serveur (avec expansion des « truncated ») ──────
+// ─── Server-rendered HTML value (with "truncated" expansion) ─────────────────
 
 interface RenderedValueProps {
     html: string;
@@ -287,9 +283,9 @@ interface RenderedValueProps {
 }
 
 /**
- * Injecte un fragment HTML pré-rendu et gère le clic sur les marqueurs
- * `span.truncated` : récupère la valeur complète via l'endpoint serveur et
- * remplace le marqueur (comportement de `zodbbrowser_truncated` en v2).
+ * Injects a pre-rendered HTML fragment and handles clicks on `span.truncated`
+ * markers: fetches the full value through the server endpoint and replaces the
+ * marker (the `zodbbrowser_truncated` behavior from v2).
  */
 function RenderedValue({ html, truncatedApi, className, tag = 'span' }: RenderedValueProps): React.ReactElement {
     const ref = useRef<HTMLElement>(null);
@@ -313,7 +309,7 @@ function RenderedValue({ html, truncatedApi, className, tag = 'span' }: Rendered
                     const { data } = await ApiClient.get<string>(url);
                     placeholder.outerHTML = data;
                 } catch {
-                    /* on laisse le marqueur en place en cas d'échec */
+                    /* leave the marker in place on failure */
                 }
             };
             placeholder.addEventListener('click', handler);
@@ -332,26 +328,26 @@ function RenderedValue({ html, truncatedApi, className, tag = 'span' }: Rendered
     );
 }
 
-// ─── Valeur d'attribut/élément (HTML riche ou lien structuré) ────────────────
+// ─── Attribute/item value (rich HTML or structured link) ─────────────────────
 
 interface FieldValueProps {
     value: RenderedFieldValue | RenderedFieldValue[];
     truncatedApi: string;
     linkAction: NavActionType;
-    /** Si vrai, les liens internes sont rendus comme texte (pas de `<a>`).
-     *  Utilisé lorsqu'un conteneur parent porte déjà un lien global. */
+    /** If true, internal links are rendered as text (no `<a>`).
+     *  Used when a parent container already carries a global link. */
     disableLinks?: boolean;
 }
 
 /**
- * Rend la valeur d'un attribut ou d'un élément (récursivement) :
- *  - tableau : valeurs séparées par « , » (les liens de label vide ou « None »
- *    sont ignorés) ;
- *  - chaîne : fragment HTML pré-rendu (via {@link RenderedValue}) ;
- *  - `ValueList` `{ items, action }` : liste « Libellé : valeur » avec lien global ;
- *  - `ValueLink` : lien structuré déclenchant la navigation MyAMS ;
- *  - `ValueMapping` : objet `{ clé: valeur }` rendu « clé : valeur » ligne par
- *    ligne, la valeur pouvant être elle-même un mapping (imbrication).
+ * Renders the value of an attribute or item (recursively):
+ *  - array: values separated by "," (links with an empty or "None" label
+ *    are ignored);
+ *  - string: pre-rendered HTML fragment (via {@link RenderedValue});
+ *  - `ValueList` `{ items, action }`: "Label: value" list with a global link;
+ *  - `ValueLink`: structured link triggering MyAMS navigation;
+ *  - `ValueMapping`: object `{ key: value }` rendered as "key: value" line by
+ *    line, the value itself possibly being a mapping (nesting).
  */
 function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValueProps): React.ReactElement {
     if (Array.isArray(value)) {
@@ -374,9 +370,9 @@ function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValu
         return <RenderedValue html={value}
                               truncatedApi={truncatedApi} />;
     }
-    // Structure « liste avec action globale » `{ items, action }` : chaque
-    // entrée d'`items` est rendue « Libellé : valeur » (séparées par des sauts
-    // de ligne) et l'ensemble de la liste porte le lien `action` s'il existe.
+    // "List with global action" structure `{ items, action }`: each entry of
+    // `items` is rendered as "Label: value" (separated by line breaks) and the
+    // whole list carries the `action` link if present.
     if (isValueList(value)) {
         return <ValueListView list={value}
                               truncatedApi={truncatedApi}
@@ -388,14 +384,14 @@ function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValu
                               linkAction={linkAction}
                               disableLinks={disableLinks} />;
     }
-    // Objet « mapping » `{ clé: valeur }` (éventuellement imbriqué).
+    // "Mapping" object `{ key: value }` (possibly nested).
     return <MappingView value={value}
                         truncatedApi={truncatedApi}
                         linkAction={linkAction}
                         disableLinks={disableLinks} />;
 }
 
-/** Vrai si la valeur est un {@link ValueLink} dont le label est vide ou « None ». */
+/** True if the value is a {@link ValueLink} whose label is empty or "None". */
 function isEmptyLink(value: RenderedFieldValue): boolean {
     return typeof value === 'object'
         && value !== null
@@ -404,7 +400,7 @@ function isEmptyLink(value: RenderedFieldValue): boolean {
         && ((value as ValueLink).label === '' || (value as ValueLink).label === 'None');
 }
 
-/** Vrai si la valeur (ou toutes les entrées d'un tableau) est un lien « vide ». */
+/** True if the value (or every entry of an array) is an "empty" link. */
 function valueIsEmpty(value: RenderedFieldValue | RenderedFieldValue[]): boolean {
     if (Array.isArray(value)) {
         return value.every((item) => isEmptyLink(item));
@@ -413,22 +409,22 @@ function valueIsEmpty(value: RenderedFieldValue | RenderedFieldValue[]): boolean
 }
 
 /**
- * Distingue un {@link ValueLink} (objet possédant une propriété `label` de
- * type chaîne) d'un objet « mapping » `{ clé: ValueLink }`.
+ * Distinguishes a {@link ValueLink} (an object with a `label` property of type
+ * string) from a "mapping" object `{ key: ValueLink }`.
  */
 function isValueLink(value: ValueLink | ValueMapping): value is ValueLink {
     return typeof (value as ValueLink).label === 'string';
 }
 
 /**
- * Reconnaît la structure {@link ValueList} `{ items, action }` (présence d'une
- * propriété `items`, qu'il s'agisse d'un objet mapping unique ou d'un tableau).
+ * Recognizes the {@link ValueList} structure `{ items, action }` (presence of an
+ * `items` property, whether it is a single mapping object or an array).
  */
 function isValueList(value: ValueLink | ValueList | ValueMapping): value is ValueList {
     return typeof value === 'object' && value !== null && 'items' in value;
 }
 
-// ─── Mapping récursif « clé : valeur » ───────────────────────────────────────
+// ─── Recursive "key: value" mapping ──────────────────────────────────────────
 
 interface MappingViewProps {
     value: ValueMapping;
@@ -438,11 +434,11 @@ interface MappingViewProps {
 }
 
 /**
- * Rend un {@link ValueMapping} : chaque entrée est affichée « clé : valeur »,
- * les lignes étant séparées par des sauts de ligne. Une clé vide (`""`) ou
- * « None » n'affiche pas de préfixe ; les entrées dont la valeur est vide
- * (liens de label vide ou « None ») sont ignorées. La valeur est rendue
- * récursivement, ce qui prend en charge les mappings imbriqués.
+ * Renders a {@link ValueMapping}: each entry is displayed as "key: value", the
+ * lines being separated by line breaks. An empty key (`""`) or "None" does not
+ * display a prefix; entries whose value is empty (links with an empty or "None"
+ * label) are ignored. The value is rendered recursively, which supports nested
+ * mappings.
  */
 function MappingView({ value, truncatedApi, linkAction, disableLinks }: MappingViewProps): React.ReactElement {
     const entries = Object.entries(value).filter(([, val]) => !valueIsEmpty(val));
@@ -471,7 +467,7 @@ function MappingView({ value, truncatedApi, linkAction, disableLinks }: MappingV
     );
 }
 
-// ─── Liste « Libellé : valeur » avec action globale ──────────────────────────
+// ─── "Label: value" list with a global action ────────────────────────────────
 
 interface ValueListViewProps {
     list: ValueList;
@@ -481,11 +477,10 @@ interface ValueListViewProps {
 }
 
 /**
- * Rend une {@link ValueList} : chaque entrée de `items` (mapping éventuellement
- * imbriqué) est rendue récursivement « Libellé : valeur » via {@link FieldValue},
- * les entrées étant séparées par des sauts de ligne. L'ensemble de la liste est
- * enveloppé dans le lien `action` s'il est présent ; dans ce cas les liens
- * internes sont désactivés (pas de `<a>` imbriqués).
+ * Renders a {@link ValueList}: each entry of `items` (a possibly nested mapping)
+ * is rendered recursively as "Label: value" via {@link FieldValue}, entries
+ * being separated by line breaks. The whole list is wrapped in the `action`
+ * link if present; in that case internal links are disabled (no nested `<a>`).
  */
 function ValueListView({ list, truncatedApi, linkAction, disableLinks }: ValueListViewProps): React.ReactElement {
     const items = Array.isArray(list.items) ? list.items : [list.items];
@@ -521,7 +516,7 @@ function ValueListView({ list, truncatedApi, linkAction, disableLinks }: ValueLi
     );
 }
 
-// ─── Lien structuré (texte + action de navigation) ───────────────────────────
+// ─── Structured link (text + navigation action) ──────────────────────────────
 
 interface ValueLinkViewProps {
     link: ValueLink;
@@ -573,7 +568,7 @@ function Collapsible({ title, level = 'h3', defaultCollapsed = false, children }
     );
 }
 
-// ─── Section « Attributes » avec filtrage ────────────────────────────────────
+// ─── "Attributes" section with filtering ─────────────────────────────────────
 
 interface AttributesSectionProps {
     attributes: AttributeEntry[] | null | undefined;
@@ -640,7 +635,7 @@ function AttributesSection(props: AttributesSectionProps): React.ReactElement | 
     );
 }
 
-// ─── Section « Items » ───────────────────────────────────────────────────────
+// ─── "Items" section ──────────────────────────────────────────────────────────
 
 function ItemsSection({
     items,
@@ -688,167 +683,7 @@ function ItemsSection({
     );
 }
 
-// ─── Transaction (mode `info`) avec diff filtré et rollback ─────────────────
-
-interface InfoTransactionProps {
-    transaction: TransactionEntry;
-    isFirstRow: boolean;
-    hasRequestedTid: boolean;
-    checkedAttributes: Set<string>;
-    filterActive: boolean;
-    truncatedApi: string;
-    linkAction: NavActionType;
-    readonly?: boolean;
-}
-
-function InfoTransaction(props: InfoTransactionProps): React.ReactElement {
-    const { transaction, isFirstRow, hasRequestedTid, checkedAttributes, filterActive, truncatedApi, linkAction, readonly } =
-        props;
-    const { t } = useTranslation();
-    const [confirming, setConfirming] = useState(false);
-
-    const formRef = useRef<HTMLFormElement>(null);
-
-    const visibleDiff = useMemo(() => {
-        if (!transaction.diff) {
-            return { items: [], hidden: 0 };
-        }
-        if (!filterActive) {
-            return { items: transaction.diff, hidden: 0 };
-        }
-        const items = transaction.diff.filter((item) => checkedAttributes.has(item.name));
-        return { items, hidden: transaction.diff.length - items.length };
-    }, [transaction.diff, filterActive, checkedAttributes]);
-
-    const doRollback = useCallback(() => {
-        formRef.current?.requestSubmit();
-    }, []);
-
-    const isCurrent = transaction.current || (isFirstRow && !hasRequestedTid);
-    const className = `transaction${isCurrent ? ' current' : ''}${confirming ? ' focus' : ''}`;
-
-    return (
-        <div className={className} id={`tid${transaction.utid}`}>
-            <h4 className="transaction">
-                {transaction.recordHref && (
-                    <NavLink href={transaction.recordHref}
-                             action={linkAction}
-                             className="subtitle">
-                        {t('zodb.viewRecord', { defaultValue: 'view transaction record' })}
-                    </NavLink>
-                )}
-                <NavLink href={transaction.href}
-                         action={linkAction}
-                         className="title">
-                    #{transaction.index}: {' '}
-                    <span className="timestamp"
-                          title="UTC">
-                        {transaction.timestamp}
-                    </span>{' '}
-                    {transaction.user && (
-                        <span className="user"
-                              title={`user from site ${transaction.userLocation ?? ''}`}>
-                            {transaction.user}
-                        </span>
-                    )}{' '}
-                    {transaction.location && (
-                        <span className="location"
-                              title={transaction.requestType}>
-                            {transaction.location}
-                        </span>
-                    )}{' '}
-                    <span className="description">{transaction.description}</span>
-                </NavLink>
-            </h4>
-
-            {!isFirstRow && !readonly && transaction.rollback && (
-                <div className="toolbox">
-                    <form
-                        ref={formRef}
-                        action={transaction.rollback.action}
-                        className="rollback"
-                        method="post"
-                    >
-                        <input type="hidden"
-                               name="oid"
-                               value={transaction.rollback.oid} />
-                        <input type="hidden"
-                               name="tid"
-                               value={transaction.rollback.tid ?? ''} />
-                        <input type="hidden"
-                               name="rtid"
-                               value={transaction.rollback.rtid} />
-                        <input type="hidden"
-                               name="confirmed"
-                               value="1" />
-                        <input type="hidden"
-                               name="ROLLBACK"
-                               value="" />
-                    </form>
-                    {!confirming && (
-                        <button type="button"
-                                className="rollbackbtn"
-                                onClick={() => setConfirming(true)}>
-                            {t('zodb.revert', { defaultValue: 'Revert to this state' })}
-                        </button>
-                    )}
-                </div>
-            )}
-
-            {transaction.error && (
-                <div className="error">
-                    {t('zodb.historyLoadError', { defaultValue: 'Could not load historical state:' })}{' '}
-                    {transaction.error}
-                </div>
-            )}
-
-            {transaction.diff && transaction.diff.length > 0 && (
-                <div className="diff">
-                    {visibleDiff.items.map((item, index) => (
-                        <RenderedValue
-                            key={index}
-                            tag="div"
-                            className="diffitem"
-                            html={item.html}
-                            truncatedApi={truncatedApi}
-                        />
-                    ))}
-                    {visibleDiff.hidden > 0 && (
-                        <div className="filtered">
-                            {visibleDiff.hidden === 1
-                                ? t('zodb.itemHidden', { defaultValue: '1 item hidden' })
-                                : t('zodb.itemsHidden', {
-                                      count: visibleDiff.hidden,
-                                      defaultValue: `${visibleDiff.hidden} items hidden`,
-                                  })}
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {confirming && (
-                <div id="confirmation">
-                    <div className="message">
-                        {t('zodb.rollbackWarning', {
-                            defaultValue:
-                                'This is a dangerous operation that may break data integrity. Are you really sure you want to do this?',
-                        })}
-                    </div>
-                    <button type="button"
-                            onClick={doRollback}>
-                        {t('zodb.reallyRevert', { defaultValue: 'Really revert to this state' })}
-                    </button>
-                    <button type="button"
-                            onClick={() => setConfirming(false)}>
-                        {t('zodb.cancel', { defaultValue: 'Cancel' })}
-                    </button>
-                </div>
-            )}
-        </div>
-    );
-}
-
-// ─── Vue « info » (navigateur d'objet) ───────────────────────────────────────
+// ─── "info" view (object browser) ─────────────────────────────────────────────
 
 function InfoView(props: ZODBBrowserProps): React.ReactElement {
     const { t } = useTranslation();
@@ -856,16 +691,13 @@ function InfoView(props: ZODBBrowserProps): React.ReactElement {
     const truncatedApi = props.truncatedApi ?? DEFAULT_TRUNCATED_API;
     const pathToOidApi = props.pathToOidApi ?? DEFAULT_PATH_TO_OID_API;
 
-    // État de filtrage : ensemble des attributs cochés.
+    // Filtering state: set of checked attributes.
     const allNames = useMemo(() => (props.attributes ?? []).map((attr) => attr.name), [props.attributes]);
     const [checked, setChecked] = useState<Set<string>>(() => new Set(allNames));
 
     useEffect(() => {
         setChecked(new Set(allNames));
     }, [allNames]);
-
-    // Le filtre est actif dès qu'au moins un attribut est décoché.
-    const filterActive = checked.size < allNames.length;
 
     const onToggle = useCallback((name: string) => {
         setChecked((prev) => {
@@ -931,175 +763,17 @@ function InfoView(props: ZODBBrowserProps): React.ReactElement {
                 </div>
             )}
 
-            {props.transactions && props.transactions.length > 0 && (
-                <div className="history">
-                    <Collapsible title={t('zodb.history', { defaultValue: 'History' })}>
-                        <div className={props.requestedTid ? 'none' : 'latest'}>
-                            <h4 className="transaction">
-                                <NavLink
-                                    href={`#zodbbrowser?oid=${props.objectIdHex ?? ''}`}
-                                    action={linkAction}
-                                    className="title"
-                                >
-                                    {t('zodb.latest', { defaultValue: 'Latest' })}
-                                </NavLink>
-                            </h4>
-                        </div>
-                        {props.transactions.map((transaction, index) => (
-                            <InfoTransaction
-                                key={transaction.utid}
-                                transaction={transaction}
-                                isFirstRow={index === 0}
-                                hasRequestedTid={Boolean(props.requestedTid)}
-                                checkedAttributes={checked}
-                                filterActive={filterActive}
-                                truncatedApi={truncatedApi}
-                                linkAction={linkAction}
-                                readonly={props.readonly}
-                            />
-                        ))}
-                    </Collapsible>
-                </div>
-            )}
         </div>
     );
 }
 
-// ─── Vue « history » (liste des transactions de la base) ─────────────────────
 
-function HistoryTransactionRow({
-    transaction,
-    truncatedApi,
-    linkAction,
-}: {
-    transaction: HistoryTransaction;
-    truncatedApi: string;
-    linkAction: NavActionType;
-}): React.ReactElement {
-    return (
-        <div className={`transaction${transaction.current ? ' current' : ''}`} id={`tid${transaction.utid}`}>
-            <h4 className="transaction">
-                <NavLink href={transaction.href}
-                         action={linkAction}
-                         className="title">
-                    #{transaction.index}: {' '}
-                    <span className="timestamp"
-                          title="UTC">
-                        {transaction.timestamp}
-                    </span>{' '}
-                    {transaction.user && (
-                        <span className="user"
-                              title={`user from site ${transaction.userLocation ?? ''}`}>
-                            {transaction.user}
-                        </span>
-                    )}{' '}
-                    {transaction.location && (
-                        <span className="location"
-                              title={transaction.requestType}>
-                            {transaction.location}
-                        </span>
-                    )}{' '}
-                    <span className="description">{transaction.description}</span>
-                </NavLink>
-            </h4>
-            <div className="diff">
-                <Collapsible title={transaction.summary}
-                             level="h5"
-                             defaultCollapsed={transaction.hidden}>
-                    <ol>
-                        {transaction.objects.map((obj, index) => (
-                            <li key={index}>
-                                <NavLink href={obj.url}
-                                         action={linkAction}>
-                                    {obj.path}
-                                </NavLink>{' '}
-                                {obj.classRepr}{' '}
-                                <NavLink href={obj.url}
-                                         action={linkAction}>
-                                    <RenderedValue html={obj.repr}
-                                                   truncatedApi={truncatedApi} />
-                                </NavLink>
-                            </li>
-                        ))}
-                    </ol>
-                </Collapsible>
-            </div>
-        </div>
-    );
-}
-
-function HistoryView(props: ZODBBrowserProps): React.ReactElement {
-    const { t } = useTranslation();
-    const linkAction = props.linkAction ?? 'redirect';
-    const truncatedApi = props.truncatedApi ?? DEFAULT_TRUNCATED_API;
-    const pathToOidApi = props.pathToOidApi ?? DEFAULT_PATH_TO_OID_API;
-    const page = props.page ?? 0;
-    const lastPage = props.lastPage ?? 0;
-
-    return (
-        <div className="zodbbrowser">
-            <GoToHeading
-                title={props.title ?? t('zodb.transactions', { defaultValue: 'ZODB transactions' })}
-                path={props.path}
-                pathToOidApi={pathToOidApi}
-                linkAction={linkAction}
-            />
-
-            <div className="history">
-                {page > 0 && (
-                    <h4 className="paging transaction">
-                        <NavLink
-                            href={`#zodbbrowser_history?page=${page - 1}`}
-                            action={linkAction}
-                            className="title"
-                        >
-                            {t('zodb.newer', { defaultValue: 'Newer' })}
-                        </NavLink>
-                    </h4>
-                )}
-                {page === 0 && (
-                    <div className={props.requestedTid ? 'none' : 'latest'}>
-                        <h4 className="transaction">
-                            <NavLink href="#zodbbrowser_history"
-                                     action={linkAction}
-                                     className="title">
-                                {t('zodb.latest', { defaultValue: 'Latest' })}
-                            </NavLink>
-                        </h4>
-                    </div>
-                )}
-
-                {(props.historyTransactions ?? []).map((transaction) => (
-                    <HistoryTransactionRow
-                        key={transaction.utid}
-                        transaction={transaction}
-                        truncatedApi={truncatedApi}
-                        linkAction={linkAction}
-                    />
-                ))}
-
-                {page < lastPage && (
-                    <h4 className="paging transaction">
-                        <NavLink
-                            href={`#zodbbrowser_history?page=${page + 1}`}
-                            action={linkAction}
-                            className="title"
-                        >
-                            {t('zodb.older', { defaultValue: 'Older' })}
-                        </NavLink>
-                    </h4>
-                )}
-            </div>
-        </div>
-    );
-}
-
-// ─── Composant racine ────────────────────────────────────────────────────────
+// ─── Root component ───────────────────────────────────────────────────────────
 
 export function ZODBBrowser(props: ZODBBrowserProps): React.ReactElement {
     useEffect(() => {
         injectStylesheet();
     }, []);
 
-    return props.view === 'history' ? <HistoryView {...props} /> : <InfoView {...props} />;
+    return <InfoView {...props} />;
 }

@@ -1,264 +1,158 @@
 /**
- * Contrat de données JSON du composant ZODBBrowser.
+ * JSON data contract of the ZODBBrowser component.
  *
- * Ces types décrivent la configuration que le serveur PyAMS doit fournir
- * (via `@ui_config(component='pyams.zodbbrowser', ...)`) pour alimenter le
- * navigateur ZODB. Ils remplacent les anciens templates Chameleon (.pt) de
- * PyAMS v2 : toutes les valeurs autrefois rendues côté serveur dans le HTML
- * sont désormais transmises en JSON.
+ * These types describe the configuration that the PyAMS server must provide
+ * (via `@ui_config(component='pyams.zodbbrowser', ...)`) to feed the ZODB
+ * browser. They replace the old Chameleon templates (.pt) of PyAMS v2: all
+ * values that used to be rendered server-side into HTML are now transmitted
+ * as JSON.
  *
- * Deux modes d'affichage sont supportés via la propriété `view` :
- *  - `'info'`    : navigateur d'un objet (anciennement zodbinfo.pt)
- *  - `'history'` : liste des transactions de la base (anciennement zodbhistory.pt)
+ * Two display modes are supported through the `view` property:
+ *  - `'info'`    : object browser (formerly zodbinfo.pt)
  *
- * Les valeurs « riches » (rendus d'objets, diffs, représentations) restent des
- * fragments HTML pré-rendus par le serveur (adaptateur `IValueRenderer`) et sont
- * injectés tels quels : elles sont typées comme `string` et marquées « HTML ».
+ * "Rich" values (object renderings, diffs, representations) remain HTML
+ * fragments pre-rendered by the server (the `IValueRenderer` adapter) and are
+ * injected as-is: they are typed as `string` and marked as "HTML".
  */
 
-/** Type d'action de navigation utilisé pour les liens internes. */
+/** Navigation action type used for internal links. */
 export type NavActionType = 'redirect' | 'content' | 'modal';
 
-/** Élément de fil d'Ariane (chemin de l'objet courant). */
+/** Breadcrumb item (path of the current object). */
 export interface BreadcrumbItem {
-    /** Libellé affiché. */
+    /** Displayed label. */
     label: string;
-    /** Cible de navigation (URL/hash). Si absent, l'élément est du texte simple. */
+    /** Navigation target (URL/hash). If absent, the item is plain text. */
     target?: string;
 }
 
-/** Propriétés d'une action de navigation associée à une valeur. */
+/** Properties of a navigation action associated with a value. */
 export interface ValueAction {
-    /** URL cible de la navigation, relative à la page courante. */
+    /** Target URL of the navigation, relative to the current page. */
     target: string;
-    /** Type de navigation. Si absent, hérite du `linkAction` global du composant. */
+    /** Navigation type. If absent, inherits the component's global `linkAction`. */
     type?: NavActionType;
-    /** Classe(s) CSS appliquée(s) au lien. */
+    /** CSS class(es) applied to the link. */
     className?: string;
-    /** Info-bulle du lien. */
+    /** Tooltip of the link. */
     title?: string;
 }
 
-/** Valeur « lien » : texte à afficher et action de navigation associée. */
+/** "Link" value: text to display and the associated navigation action. */
 export interface ValueLink {
-    /** Texte affiché du lien. */
+    /** Displayed link text. */
     label: string;
-    /** Action de navigation déclenchée au clic. Si absente/nulle, la valeur est
-     *  affichée sans lien. */
+    /** Navigation action triggered on click. If absent/null, the value is
+     *  displayed without a link. */
     action?: ValueAction | null;
 }
 
 /**
- * Entrée « mapping » : objet dont chaque clé est un libellé et chaque valeur
- * une {@link RenderedFieldValue} (ou une liste de telles valeurs). Utilisé
- * lorsque la valeur d'un attribut est un objet `{ clé: { label, action } }`
- * (p. ex. index de catalogue), `{ clé: [{ label, action }, …] }` (p. ex.
- * `_utility_registrations`) ou un mapping imbriqué `{ clé: { sousClé: … } }`.
- * Le rendu est récursif ; une clé vide (`""`) n'affiche pas de préfixe.
+ * "Mapping" entry: an object whose each key is a label and each value a
+ * {@link RenderedFieldValue} (or a list of such values). Used when an
+ * attribute value is an object `{ key: { label, action } }` (e.g. a catalog
+ * index), `{ key: [{ label, action }, …] }` (e.g. `_utility_registrations`)
+ * or a nested mapping `{ key: { subKey: … } }`. Rendering is recursive; an
+ * empty key (`""`) does not display a prefix.
  */
 export interface ValueMapping {
     [key: string]: RenderedFieldValue | RenderedFieldValue[];
 }
 
 /**
- * Valeur « liste avec action globale » : une liste d'entrées `items` (chacune
- * un mapping `{ libellé: ValueLink }` rendu sous la forme « Libellé : valeur »),
- * l'ensemble de la liste étant éventuellement rendu comme un lien unique via
- * la propriété `action`.
+ * "List with a global action" value: a list of `items` entries (each a mapping
+ * `{ label: ValueLink }` rendered as "Label: value"), the whole list being
+ * possibly rendered as a single link through the `action` property.
  */
 /**
- * Entrées de la liste : soit un mapping unique `{ libellé: ValueLink }`,
- * soit une liste de tels mappings.
+ * List entries: either a single mapping `{ label: ValueLink }`, or a list of
+ * such mappings.
  */
 export interface ValueList {
-    /** Entrées de la liste, affichées « Libellé : valeur » et séparées par des
-     *  sauts de ligne. */
+    /** List entries, displayed as "Label: value" and separated by line
+     *  breaks. */
     items: ValueMapping | ValueMapping[];
-    /** Action de navigation appliquée à l'ensemble de la liste. Si absente/nulle,
-     *  la liste est affichée sans lien. */
+    /** Navigation action applied to the whole list. If absent/null, the list
+     *  is displayed without a link. */
     action?: ValueAction | null;
 }
 
 /**
- * Valeur d'un attribut ou d'un élément de conteneur.
+ * Value of an attribute or of a container item.
  *
- *  - `string` : fragment HTML « riche » pré-rendu par le serveur (rendu tel
- *    quel, gère les marqueurs `span.truncated`) ;
- *  - `ValueLink` : lien structuré (texte + action de navigation), pris en
- *    charge par le gestionnaire de navigation MyAMS ;
- *  - `ValueMapping` : objet `{ clé: ValueLink }`, la clé servant de libellé et
- *    la valeur de lien de navigation ;
- *  - `ValueList` : liste `{ items, action }` rendue « Libellé : valeur » avec un
- *    lien unique portant sur l'ensemble.
+ *  - `string`: "rich" HTML fragment pre-rendered by the server (rendered
+ *    as-is, handles `span.truncated` markers);
+ *  - `ValueLink`: structured link (text + navigation action), handled by the
+ *    MyAMS navigation handler;
+ *  - `ValueMapping`: object `{ key: ValueLink }`, the key serving as a label
+ *    and the value as a navigation link;
+ *  - `ValueList`: list `{ items, action }` rendered as "Label: value" with a
+ *    single link covering the whole set.
  */
 export type RenderedFieldValue = string | ValueLink | ValueList | ValueMapping;
 
-/** Attribut d'un objet persistant. */
+/** Attribute of a persistent object. */
 export interface AttributeEntry {
-    /** Nom de l'attribut (sert aussi de clé de filtrage de l'historique). */
+    /** Attribute name (also used as the history filtering key). */
     name: string;
-    /** Valeur rendue par le serveur (HTML riche ou lien structuré). */
+    /** Value rendered by the server (rich HTML or structured link). */
     value: RenderedFieldValue;
 }
 
-/** Élément d'un conteneur (mapping, BTree…). */
+/** Item of a container (mapping, BTree…). */
 export interface ItemEntry {
-    /** Clé de l'élément : texte simple, ou valeur structurée (lien, liste de
-     *  liens…) rendue via le même mécanisme que les valeurs. */
+    /** Item key: plain text, or a structured value (link, list of links…)
+     *  rendered through the same mechanism as values. */
     name: string | RenderedFieldValue | RenderedFieldValue[];
-    /** Valeur rendue par le serveur (HTML riche ou lien structuré). */
+    /** Value rendered by the server (rich HTML or structured link). */
     value: RenderedFieldValue | RenderedFieldValue[];
 }
 
-/** Ligne de différence (diff) au sein d'une transaction, en mode `info`. */
-export interface DiffItem {
-    /** Nom de l'attribut concerné (sert au filtrage par attribut). */
-    name: string;
-    /** Représentation HTML de la différence. */
-    html: string;
-}
-
-/** Informations nécessaires au retour arrière (rollback) d'une transaction. */
-export interface RollbackInfo {
-    /** Identifiant de l'objet (oid). */
-    oid: string;
-    /** Transaction actuellement visualisée (tid courant), peut être vide. */
-    tid?: string;
-    /** Transaction cible du retour arrière (rtid). */
-    rtid: string;
-    /** URL de soumission du formulaire de rollback (POST). */
-    action: string;
-}
-
-/** Transaction listée dans la section « History » du mode `info`. */
-export interface TransactionEntry {
-    /** tid non signé (hexadécimal) — utilisé pour l'ancre `tid…`. */
-    utid: string;
-    /** Numéro d'index de la transaction. */
-    index: number;
-    /** Lien vers cet objet à cette transaction. */
-    href: string;
-    /** Lien « voir l'enregistrement de transaction ». */
-    recordHref?: string;
-    /** Horodatage UTC. */
-    timestamp: string;
-    /** Identifiant de l'utilisateur. */
-    user?: string;
-    /** Localisation de l'utilisateur (info-bulle). */
-    userLocation?: string;
-    /** Localisation / chemin de la requête. */
-    location?: string;
-    /** Type de requête (info-bulle). */
-    requestType?: string;
-    /** Description de la transaction. */
-    description?: string;
-    /** Vrai si c'est la transaction courante. */
-    current?: boolean;
-    /** Message d'erreur de chargement de l'état historique. */
-    error?: string;
-    /** Lignes de diff structurées (permettent le filtrage par attribut). */
-    diff?: DiffItem[];
-    /** Bloc de rollback (absent si lecture seule ou première ligne). */
-    rollback?: RollbackInfo;
-}
-
-/** Objet modifié référencé par une transaction, en mode `history`. */
-export interface HistoryObject {
-    /** Lien vers l'objet. */
-    url: string;
-    /** Chemin de l'objet. */
-    path: string;
-    /** Représentation de la classe. */
-    classRepr: string;
-    /** Représentation de l'objet (HTML). */
-    repr: string;
-}
-
-/** Transaction listée en mode `history`. */
-export interface HistoryTransaction {
-    /** tid non signé (hexadécimal). */
-    utid: string;
-    /** Numéro d'index. */
-    index: number;
-    /** Lien vers la transaction. */
-    href: string;
-    /** Horodatage UTC. */
-    timestamp: string;
-    /** Identifiant de l'utilisateur. */
-    user?: string;
-    /** Localisation de l'utilisateur. */
-    userLocation?: string;
-    /** Localisation de la requête. */
-    location?: string;
-    /** Type de requête. */
-    requestType?: string;
-    /** Description. */
-    description?: string;
-    /** Vrai si c'est la transaction courante. */
-    current?: boolean;
-    /** Résumé de la transaction (titre de la section dépliable). */
-    summary: string;
-    /** Vrai si la section diff est repliée par défaut. */
-    hidden?: boolean;
-    /** Objets modifiés par la transaction. */
-    objects: HistoryObject[];
-}
-
-/** Propriétés (configuration JSON) du composant ZODBBrowser. */
+/** Properties (JSON configuration) of the ZODBBrowser component. */
 export interface ZODBBrowserProps {
-    /** Mode d'affichage. Défaut : `'info'`. */
+    /** Display mode. Default: `'info'`. */
     view?: 'info' | 'history';
 
-    /** Type de navigation appliqué aux liens internes. Défaut : `'redirect'`. */
+    /** Navigation type applied to internal links. Default: `'redirect'`. */
     linkAction?: NavActionType;
-    /** Endpoint de résolution chemin → oid. Défaut : `'zodbbrowser_path_to_oid'`. */
+    /** Path → oid resolution endpoint. Default: `'zodbbrowser_path_to_oid'`. */
     pathToOidApi?: string;
-    /** Endpoint d'expansion des valeurs tronquées. Défaut : `'zodbbrowser_truncated'`. */
+    /** Truncated-value expansion endpoint. Default: `'zodbbrowser_truncated'`. */
     truncatedApi?: string;
 
-    // ── En-tête (commun) ──────────────────────────────────────────────────────
-    /** Chemin de l'objet courant (valeur initiale du champ « go to »). */
+    // ── Heading (common) ──────────────────────────────────────────────────────
+    /** Path of the current object (initial value of the "go to" field). */
     path?: string;
-    /** Fil d'Ariane structuré (mode `info`). */
+    /** Structured breadcrumb (`info` mode). */
     breadcrumbs?: BreadcrumbItem[];
-    /** Titre de l'en-tête (mode `history`, ex. « ZODB transactions »). */
+    /** Heading title (`history` mode, e.g. "ZODB transactions"). */
     title?: string;
 
-    // ── Mode `info` ───────────────────────────────────────────────────────────
-    /** Taille du pickle en octets. */
+    // ── `info` mode ───────────────────────────────────────────────────────────
+    /** Pickle size in bytes. */
     pickleSize?: number;
-    /** Type de l'objet. */
+    /** Type of the object. */
     objectType?: string;
-    /** Vrai si l'on visualise l'état le plus récent. */
+    /** True if viewing the most recent state. */
     latest?: boolean;
-    /** tid de l'état affiché (hexadécimal). */
+    /** tid of the displayed state (hexadecimal). */
     stateTid?: string;
-    /** Représentation lisible du tid de l'état. */
+    /** Human-readable representation of the state tid. */
     stateTidNice?: string;
-    /** Représentation lisible du tid demandé. */
+    /** Human-readable representation of the requested tid. */
     requestedTidNice?: string;
-    /** Liste des attributs (null = section masquée, [] = aucun). */
+    /** List of attributes (null = hidden section, [] = none). */
     attributes?: AttributeEntry[] | null;
-    /** Message d'erreur de chargement de l'objet. */
+    /** Object loading error message. */
     attributesError?: string;
-    /** Liste des éléments du conteneur (null = pas un conteneur). */
+    /** List of container items (null = not a container). */
     items?: ItemEntry[] | null;
-    /** Données brutes du pickle désassemblé. */
+    /** Raw data of the disassembled pickle. */
     pickleData?: string;
-    /** Historique des transactions de l'objet. */
-    transactions?: TransactionEntry[];
-    /** oid hexadécimal de l'objet (lien « Latest »). */
+    /** Hexadecimal oid of the object ("Latest" link). */
     objectIdHex?: string;
-    /** tid demandé (présence = visualisation d'un état historique). */
+    /** Requested tid (presence = viewing a historical state). */
     requestedTid?: string;
-    /** Vrai si la base est en lecture seule (désactive le rollback). */
+    /** True if the database is read-only (disables rollback). */
     readonly?: boolean;
-
-    // ── Mode `history` ────────────────────────────────────────────────────────
-    /** Numéro de page courant. */
-    page?: number;
-    /** Numéro de la dernière page. */
-    lastPage?: number;
-    /** Transactions de la base. */
-    historyTransactions?: HistoryTransaction[];
 }

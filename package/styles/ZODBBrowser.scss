@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Feuille de style du navigateur ZODB (extension pyams_zodb_browser).
+// ZODB browser stylesheet (pyams_zodb_browser extension).
 //
-// Portée depuis le CSS PyAMS v2 (zodbbrowser.css). Compilée par Vite (?inline)
-// puis injectée au runtime dans un <style> par le composant ZODBBrowser.
+// Ported from the PyAMS v2 CSS (zodbbrowser.css). Compiled by Vite (?inline)
+// then injected at runtime into a <style> element by the ZODBBrowser component.
 //
-// Toutes les règles sont préfixées par `.zodbbrowser` afin d'éviter toute fuite
-// de style dans l'application hôte MyAMS.
+// All rules are prefixed with `.zodbbrowser` to prevent any style leaking into
+// the MyAMS host application.
 // ─────────────────────────────────────────────────────────────────────────────
 
 .zodbbrowser {
@@ -25,7 +25,7 @@
         color: #333;
     }
 
-    // ── En-tête ───────────────────────────────────────────────────────────────
+    // ── Heading ─────────────────────────────────────────────────────────────
     .heading {
         background-color: #aaffaa;
         border-bottom: 1px solid #00cc33;
@@ -104,7 +104,7 @@
         margin: 2px;
     }
 
-    // ── Sections dépliables ───────────────────────────────────────────────────
+    // ── Collapsible sections ──────────────────────────────────────────────────
     h3.expander {
         cursor: default;
         padding: 1px;
@@ -133,56 +133,7 @@
         margin-top: 0.2rem;
     }
 
-    // ── Transactions ──────────────────────────────────────────────────────────
-    .transaction {
-        margin: 0;
-        padding-bottom: 1em;
-    }
-
-    h4.transaction {
-        margin: 0;
-        font-size: 14px;
-        font-weight: bold;
-        color: black;
-
-        &.paging {
-            text-align: right;
-        }
-
-        a.title:link,
-        a.title:visited {
-            display: block;
-            color: black;
-            text-decoration: none;
-            padding: 2px;
-        }
-
-        a.title:hover,
-        a.title:active {
-            color: #760;
-            background: #ffa;
-        }
-
-        a.subtitle {
-            float: right;
-            padding: 2px;
-            color: #003344;
-            font-size: 12px;
-            font-weight: normal;
-        }
-    }
-
-    .transaction .toolbox {
-        float: right;
-        padding: 4px;
-        display: none;
-    }
-
-    .transaction:hover .toolbox {
-        display: block;
-    }
-
-    // ── Valeurs tronquées ─────────────────────────────────────────────────────
+    // ── Truncated values ──────────────────────────────────────────────────────
     .truncated {
         background: #f44;
         color: white;
@@ -200,7 +151,7 @@
         border: 1px solid #fe0;
     }
 
-    // ── Diff / erreurs ────────────────────────────────────────────────────────
+    // ── Diff / errors ─────────────────────────────────────────────────────────
     .error,
     .diff {
         padding: 4px;
@@ -222,7 +173,7 @@
         color: #444;
     }
 
-    // ── Boutons « jsbutton » ──────────────────────────────────────────────────
+    // ── "jsbutton" buttons ────────────────────────────────────────────────────
     .buttons {
         padding: 4px;
     }
@@ -235,7 +186,7 @@
         cursor: pointer;
     }
 
-    // ── États courant / dernier / focus ───────────────────────────────────────
+    // ── Current / latest / focus states ───────────────────────────────────────
     .current {
         background: #ffa;
         border-bottom: 1px solid #fe0;
@@ -254,18 +205,7 @@
         border-top: 1px solid #f80;
     }
 
-    // ── Confirmation de rollback ──────────────────────────────────────────────
-    #confirmation {
-        margin-left: 2em;
-        margin-top: 1em;
-        font-weight: bold;
-
-        .message {
-            margin-bottom: 1ex;
-        }
-    }
-
-    // ── Marqueurs de diff (injectés dans le HTML rendu) ───────────────────────
+    // ── Diff markers (injected into the rendered HTML) ────────────────────────
     .removed {
         text-decoration: line-through;
         color: #400;
