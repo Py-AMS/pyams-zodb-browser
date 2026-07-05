@@ -1,73 +1,129 @@
-image: python:3.7
+# GitLab CI — PyAMS_zodb_browser
+#
+# Le package Python `pyams_zodb_browser` distribue les assets JavaScript buildés
+# sous forme de ressources Fanstatic. Le build Node doit donc précéder
+# aussi bien l'exécution des tests Python (qui chargent la librairie Fanstatic) que
+# le packaging Python (afin que les fichiers de `src/pyams_zodb_browser/zmi/resources/` soient inclus
+# dans le sdist/wheel). Le stage `build` s'exécute donc en premier.
+#
+# Pipeline :
+#   - build   : build des assets — tous pipelines
+#   - test    : tests unitaires JS (vitest) + tests Python
+#               (buildout + zc.recipe.testrunner) sur Python 3.9 → 3.13, après le build
+#   - quality : analyse SonarCloud (couverture JS + Python combinée)
+#   - dist    : packaging Python (Python 3.9 → 3.13) + publication PyPI — master/tag
+#
+# Publication PyPI : variables CI/CD `PYPI_USERNAME` / `PYPI_PASSWORD`
+# (désactivable via la variable `PYPI_UPLOAD_DISABLED`).
 
 stages:
+    - build
     - test
     - quality
-    - build
     - dist
 
-cache:
-    paths:
-        - bin/
-        - eggs/
-        - parts/
+# Cache des dépendances npm (clé sur le lockfile).
+.npm_cache: &npm_cache
+    cache:
+        key:
+            files:
+                - package-lock.json
+        paths:
+            - node_modules/
 
-bootstrap:
-    stage: .pre
+# ---------------------------------------------------------------------------
+# Build des assets.
+# Produit `src/pyams_zodb_browser/zmi/resources/{dev,prod}/`.
+# Exécuté sur tous les pipelines car les tests Python (`test-python`) comme le
+# packaging (`dist`) consomment ces ressources Fanstatic.
+# ---------------------------------------------------------------------------
+build-assets:
+    stage: build
+    image: node:22
+    <<: *npm_cache
     script:
-        - pip install pip==24.0 setuptools==68.0.0 zc.buildout==3.2.0 zc.recipe.egg==2.0.7
-        - buildout
+        - npm ci
+        - npm run build
+    artifacts:
+        paths:
+            - src/pyams_zodb_browser/zmi/resources/
+        expire_in: 1 week
 
-test-3.7:
+# ---------------------------------------------------------------------------
+# Tests unitaires JavaScript (vitest), avec couverture.
+# `npm run test:ci` exécute vitest et génère le rapport de couverture LCOV
+# (coverage/lcov.info) consommé par Sonar (`sonar.javascript.lcov.reportPaths`).
+# ---------------------------------------------------------------------------
+test-js:
     stage: test
+    image: node:22
+    needs: []
+    <<: *npm_cache
     script:
-        - pip install anybadge==1.14.0 coverage==7.2.7 zc.buildout==3.2.0
-        - buildout
-        - mkdir ./coverage
+        - npm ci
+        - npm run test:ci
+    coverage: '/All files[^|]*\|[^|]*\s+([0-9.]+)/'
+    artifacts:
+        when: always
+        paths:
+            - coverage/
+        expire_in: 1 week
+
+# ---------------------------------------------------------------------------
+# Tests unitaires Python du package `pyams_zodb_browser`, exécutés sur chaque
+# version de Python supportée (cf. `requires-python = ">=3.9"` dans pyproject.toml).
+#
+# Le package déclare des ressources Fanstatic buildées par npm : le job dépend
+# donc des artefacts de `build-assets` (`src/pyams_zodb_browser/zmi/resources/`),
+# récupérés via `needs`, et ne démarre qu'une fois le build terminé.
+#
+# Les tests ne peuvent être lancés qu'après l'initialisation d'un environnement
+# avec `buildout` (fourni par le package `zc.buildout`), qui génère le script
+# `bin/test` (recipe `zc.recipe.testrunner` de la partie `[test]` de
+# buildout.cfg). Le répertoire `eggs/` et le cache buildout sont mis en cache
+# par version de Python pour accélérer les exécutions successives.
+#
+# `bin/test` est exécuté sous `coverage` afin de produire `coverage.xml`
+# (format Cobertura, cf. `.coveragerc`) consommé par Sonar
+# (`sonar.python.coverage.reportPaths`).
+# ---------------------------------------------------------------------------
+test-python:
+    stage: test
+    image: python:${PYTHON_VERSION}
+    parallel:
+        matrix:
+            - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    needs:
+        - job: build-assets
+          artifacts: true
+    cache:
+        key: "buildout-${PYTHON_VERSION}"
+        paths:
+            - eggs/
+            - .buildout-cache/
+    script:
+        - python -m pip install --upgrade pip setuptools
+        - pip install zc.buildout coverage
+        - buildout -c buildout.cfg buildout:eggs-directory=eggs buildout:download-cache=.buildout-cache
         - coverage erase
-        - coverage run ./bin/test | tee ./coverage/coverage.log
+        - coverage run bin/test
+        - coverage report
         - coverage xml
-        - GLOBAL_COVER=$(coverage report | grep TOTAL | awk '{print $4}' | cut -d '%' -f 1)
-        - anybadge --label=Coverage --file=./coverage/coverage.svg --value=$GLOBAL_COVER coverage
-        - echo "Global tests coverage is $GLOBAL_COVER %"
+    coverage: '/^TOTAL\s+.*\s+([0-9.]+)%/'
     artifacts:
+        when: always
         paths:
-            - ./coverage/
             - coverage.xml
+        expire_in: 1 week
 
-pylint:
-    stage: quality
-    allow_failure: true
-    script:
-        - pip install pylint-exit anybadge zc.buildout==3.2.0
-        - buildout
-        - mkdir ./pylint
-        - ./bin/pylint src/pyams_zodb_browser/ | tee ./pylint/pylint.log || pylint-exit $?
-        - PYLINT_SCORE=$(sed -n 's/^Your code has been rated at \([-0-9.]*\)\/.*/\1/p' ./pylint/pylint.log)
-        - anybadge --label=Pylint --file=./pylint/pylint.svg --value=$PYLINT_SCORE pylint
-        - echo "Pylint score is $PYLINT_SCORE"
-    artifacts:
-        paths:
-            - ./pylint/
-
-coverage:
-    stage: quality
-    allow_failure: true
-    image:
-        name: sonarsource/sonar-scanner-cli:4.3
-        entrypoint: [""]
-    variables:
-        SONAR_URL: http://sonar.dev-dsm.onf.fr
-        SONAR_HOST_URL: http://sonar.dev-dsm.onf.fr
-    script:
-        - sonar-scanner -Dsonar.qualitygate.wait=true
-    only:
-        - merge_requests
-        - master
-    except:
-        variables:
-            - $CODE_COVERAGE_DISABLED
-
+# ---------------------------------------------------------------------------
+# Analyse de qualité SonarCloud, incluant la couverture de tests combinée :
+#   - couverture JS   : coverage/lcov.info (job `test`, format LCOV)
+#   - couverture Python: coverage.xml      (job `test-python`, format Cobertura)
+# SonarCloud agrège les deux rapports dans une même analyse via les propriétés
+# `sonar.javascript.lcov.reportPaths` et `sonar.python.coverage.reportPaths`
+# (cf. sonar-project.properties).
+# ---------------------------------------------------------------------------
 sonarcloud:
     stage: quality
     allow_failure: true
@@ -76,148 +132,61 @@ sonarcloud:
         entrypoint: [""]
     variables:
         SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
-        SONAR_URL: https://sonarcloud.io
         SONAR_HOST_URL: https://sonarcloud.io
+        GIT_DEPTH: "0"
     cache:
         key: "${CI_JOB_NAME}"
         paths:
             - .sonar/cache
+    dependencies:
+        - test-js
+        - test-python
+    needs:
+        - job: test-js
+          artifacts: true
+        - job: test-python
+          artifacts: true
     script:
         - sonar-scanner -Dsonar.qualitygate.wait=true -Dsonar.organization=pyams
-    only:
-        - merge_requests
-        - master
-    except:
-        variables:
-            - $SONARCLOUD_DISABLED
+    rules:
+        - if: '$SONARCLOUD_DISABLED'
+          when: never
+        - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+        - if: '$CI_COMMIT_BRANCH == "master"'
+        - if: '$CI_COMMIT_TAG'
 
-build-3.7:
-    stage: build
+# ---------------------------------------------------------------------------
+# Construction du package Python (sdist + wheel) intégrant les assets buildés,
+# puis publication sur PyPI. Exécuté pour chaque version de Python de 3.9 à 3.13.
+# Le wheel est « pur Python » (py3-none-any) : `--skip-existing` évite les conflits
+# de versions déjà publiées entre les jobs de la matrice.
+# ---------------------------------------------------------------------------
+dist:
+    stage: dist
+    image: python:${PYTHON_VERSION}
+    parallel:
+        matrix:
+            - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    dependencies:
+        - build-assets
+    needs:
+        - job: build-assets
+          artifacts: true
     script:
-        - pip install zc.buildout==3.2.0
-        - buildout setup setup.py clean --all sdist
+        - python -m pip install --upgrade pip
+        - pip install build twine
+        - python -m build
+        - twine check dist/*
+        - twine upload --skip-existing dist/*
+    variables:
+        TWINE_USERNAME: $PYPI_USERNAME
+        TWINE_PASSWORD: $PYPI_PASSWORD
     artifacts:
         paths:
-            - ./dist
-    only:
-        refs:
-            - tags
-
-dist-3.7:
-    stage: dist
-    script:
-        - pip install pip==24.0 setuptools==68.0.0 zc.buildout==3.2.0 zc.recipe.egg==2.0.7
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py sdist bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
-
-dist-3.8:
-    stage: dist
-    image: python:3.8
-    script:
-        - pip install pip==24.2 setuptools==68.0.0 zc.buildout==3.2.0 zc.recipe.egg==2.0.7
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
-
-dist-3.9:
-    stage: dist
-    image: python:3.9
-    script:
-        - pip install pip==24.2 setuptools==75.1.0 zc.buildout==4.1.12 zc.recipe.egg==3.0.0
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
-
-dist-3.10:
-    stage: dist
-    image: python:3.10
-    script:
-        - pip install pip==24.2 setuptools==75.1.0 zc.buildout==4.1.12 zc.recipe.egg==3.0.0
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
-
-dist-3.11:
-    stage: dist
-    image: python:3.11
-    script:
-        - pip install pip==24.2 setuptools==80.9.0 zc.buildout==4.1.12 zc.recipe.egg==3.0.0
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
-
-dist-3.12:
-    stage: dist
-    image: python:3.12
-    script:
-        - pip install pip==25.0.1 setuptools==80.9.0 zc.buildout==4.1.12 zc.recipe.egg==3.0.0
-        - buildout
-        - ./bin/test
-        - buildout setup setup.py bdist_wheel
-        - pip install twine
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
-    only:
-        refs:
-            - tags
-    except:
-        variables:
-            - $PYPI_UPLOAD_DISABLED
+            - dist/
+        expire_in: 1 month
+    rules:
+        - if: '$PYPI_UPLOAD_DISABLED'
+          when: never
+        - if: '$CI_COMMIT_TAG'
+        - if: '$CI_COMMIT_BRANCH == "master"'
