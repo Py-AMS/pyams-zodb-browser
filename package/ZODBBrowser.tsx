@@ -1,5 +1,5 @@
 /**
- * ZODBBrowser — ZODB browser for PyAMS (MyAMS v4 extension).
+ * ZODBBrowser — ZODB browser for PyAMS (MyAMS v3 extension).
  *
  * React reimplementation of the PyAMS v2 jQuery module `zodbbrowser.js`.
  * The component is now driven by a JSON configuration (see `types.ts`)
@@ -582,7 +582,7 @@ interface AttributesSectionProps {
 }
 
 function AttributesSection(props: AttributesSectionProps): React.ReactElement | null {
-    const { attributes, error, truncatedApi, linkAction, checked, onToggle, onShowAll, onHideAll } = props;
+    const { attributes, error, truncatedApi, linkAction, onShowAll, onHideAll } = props;
     const { t } = useTranslation();
     if (attributes == null && !error) {
         return null;
@@ -603,13 +603,8 @@ function AttributesSection(props: AttributesSectionProps): React.ReactElement | 
                         {attributes.map((attr) => (
                             <div className="d-flex flex-row align-items-start"
                                  key={attr.name}>
-                                <input
-                                    type="checkbox"
-                                    className="filter"
-                                    name={attr.name}
-                                    checked={checked.has(attr.name)}
-                                    onChange={() => onToggle(attr.name)}
-                                />
+                                <Icon name="md/MdEditAttributes"
+                                      className="mt-1 me-1" />
                                 <strong className="me-1">{attr.name}:</strong>
                                 <FieldValue value={attr.value}
                                             truncatedApi={truncatedApi}
@@ -663,6 +658,8 @@ function ItemsSection({
                     items.map((item, index) => (
                         <div className="d-flex flex-row align-items-start"
                              key={index}>
+                            <Icon name="md/MdEditAttributes"
+                                  className="mt-1 me-1" />
                             <strong className="me-1">
                                 {typeof item.name === 'string' ? (
                                     item.name
