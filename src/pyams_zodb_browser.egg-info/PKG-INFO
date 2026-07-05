@@ -1,0 +1,129 @@
+Metadata-Version: 2.4
+Name: pyams_zodb_browser
+Version: 3.0.0
+Summary: PyAMS ZODB browser package
+Home-page: https://pyams.readthedocs.io
+Author: Thierry Florac
+Author-email: tflorac@ulthar.net
+License: ZPL
+Keywords: Pyramid PyAMS
+Classifier: License :: OSI Approved :: Zope Public License
+Classifier: Development Status :: 4 - Beta
+Classifier: Programming Language :: Python
+Classifier: Framework :: Pyramid
+Classifier: Topic :: Software Development :: Libraries :: Python Modules
+License-File: LICENSE
+Requires-Dist: setuptools
+Requires-Dist: ZODB
+Requires-Dist: fanstatic
+Requires-Dist: persistent
+Requires-Dist: pyams_layer
+Requires-Dist: pyams_pagelet
+Requires-Dist: pyams_security
+Requires-Dist: pyams_site
+Requires-Dist: pyams_skin
+Requires-Dist: pyams_template
+Requires-Dist: pyams_utils
+Requires-Dist: pyams_viewlet
+Requires-Dist: pyams_zmi
+Requires-Dist: pyramid>=2.0.0
+Requires-Dist: transaction
+Requires-Dist: zope.component
+Requires-Dist: zope.container
+Requires-Dist: zope.exceptions
+Requires-Dist: zope.interface
+Requires-Dist: zope.traversing
+Provides-Extra: test
+Requires-Dist: cffi; extra == "test"
+Requires-Dist: importlib_metadata; extra == "test"
+Requires-Dist: pyramid_zcml; extra == "test"
+Requires-Dist: zope.exceptions; extra == "test"
+Dynamic: author
+Dynamic: author-email
+Dynamic: classifier
+Dynamic: description
+Dynamic: home-page
+Dynamic: keywords
+Dynamic: license
+Dynamic: license-file
+Dynamic: provides-extra
+Dynamic: requires-dist
+Dynamic: summary
+
+==========================
+PyAMS ZODB browser package
+==========================
+
+.. contents::
+
+
+What is PyAMS?
+==============
+
+PyAMS (Pyramid Application Management Suite) is a small suite of packages written for applications
+and content management with the Pyramid framework.
+
+**PyAMS** is actually mainly used to manage web sites through content management applications (CMS,
+see PyAMS_content package), but many features are generic and can be used inside any kind of web
+application.
+
+All PyAMS documentation is available on `ReadTheDocs <https://pyams.readthedocs.io>`_; source code
+is available on `Gitlab <https://gitlab.com/pyams>`_ and pushed to `Github
+<https://github.com/py-ams>`_. Doctests are available in the *doctests* source folder.
+
+
+What is PyAMS ZODB browser?
+===========================
+
+PyAMS ZODB browser is a port of native Zope 3 "zodbbrowser" package, to be used from PyAMS
+management interface and adapted to use MyAMS features.
+
+
+Changelog
+=========
+
+2.1.0
+-----
+ - added set value renderer
+ - added support for Python 3.12
+
+2.0.1
+-----
+ - updated package configuration
+
+2.0.0
+-----
+ - upgraded to Pyramid 2.0
+
+1.3.0
+-----
+ - merged with original ZODBBrowser 0.17
+
+1.2.3
+-----
+ - updated setup
+
+1.2.2
+-----
+ - updated buildout and Gitlab-CI configuration
+
+1.2.1
+-----
+ - updated MyAMS modules registration
+
+1.2.0
+-----
+ - ZODB browser script refactoring
+
+1.1.0
+-----
+ - removed support for Python < 3.7
+
+1.0.1
+-----
+ - updated Gitlab-CI configuration
+ - removed Travis-CI configuration
+
+1.0.0
+-----
+ - initial release
