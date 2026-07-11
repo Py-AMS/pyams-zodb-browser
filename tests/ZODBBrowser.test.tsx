@@ -4,8 +4,11 @@
  * Goal: validate the rendering of both views (`info` and `history`) and a few
  * key interactions, while producing LCOV coverage consumed by Sonar.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
+
+vi.mock('i18next', () => ({ default: { addResourceBundle: vi.fn(), t: (key: string) => key } }));
+
 import { ZODBBrowser } from '../package/ZODBBrowser.tsx';
 import type { ZODBBrowserProps } from '../package/types.ts';
 

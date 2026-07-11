@@ -14,6 +14,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, NavigationHandler, ApiClient } from '@myams/core/all';
+import { registerTranslations } from './i18n.ts';
 import styles from './styles/ZODBBrowser.scss?inline';
 import type {
     AttributeEntry,
@@ -30,6 +31,9 @@ import type {
 
 // ─── Self-contained stylesheet injection ─────────────────────────────────────
 const STYLE_ID = 'pyams-zodbbrowser-styles';
+
+// Register the translation bundles as soon as the exposed module loads.
+registerTranslations();
 
 function injectStylesheet(): void {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) {
