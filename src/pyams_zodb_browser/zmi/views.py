@@ -14,8 +14,6 @@
 
 """
 
-__docformat__ = 'restructuredtext'
-
 import json
 import logging
 import pickletools
@@ -38,6 +36,7 @@ from zope.exceptions import UserError
 from zope.interface import Interface, implementer
 
 from myams_js.interfaces import IContentUIConfiguration
+from myams_js.ui import UIComponentConfigurator
 from pyams_layer.interfaces import IPyAMSLayer
 from pyams_pagelet.pagelet import pagelet_config
 from pyams_security.interfaces.base import MANAGE_SYSTEM_PERMISSION
@@ -51,12 +50,15 @@ from pyams_viewlet.viewlet import viewlet_config
 from pyams_zmi.interfaces import IAdminLayer
 from pyams_zmi.interfaces.viewlet import IControlPanelMenu
 from pyams_zmi.zmi.viewlet.menu import NavigationMenuItem
-from pyams_zodb_browser import _
-from pyams_zodb_browser.diff import compare_dicts_html
 from pyams_zodb_browser.history import get_object_history
 from pyams_zodb_browser.interfaces import IDatabaseHistory, IValueAction, IValueRenderer, IValueResult
 from pyams_zodb_browser.state import ZODBObjectState
 from pyams_zodb_browser.value import TRUNCATIONS, prune_truncations
+
+__docformat__ = 'restructuredtext'
+
+from pyams_zodb_browser import _
+
 
 LOGGER = logging.getLogger('PyAMS (zodbbrowser)')
 
@@ -574,15 +576,11 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
             url = self.get_url(tid=u64(d['tid']))
             current = (d['tid'] == self.state.tid and
                        self.state.requested_tid is not None)
-            curState = state[n]['state']
-            oldState = state[n + 1]['state']
-            # diff = compare_dicts_html(curState, oldState, d['tid'])
 
             results.append(dict(utid=u64(d['tid']),
                                 href=url,
                                 current=current,
                                 error=state[n]['error'],
-                                # diff=diff,
                                 user_id=user_id,
                                 user_location=user_location,
                                 utc_timestamp=utc_timestamp,
@@ -602,17 +600,12 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
 
 @adapter_config(required=(ZODBInfoView, IPyAMSLayer),
                 provides=IContentUIConfiguration)
-class ZODBInfoViewUIConfiguration:
+class ZODBInfoViewUIConfiguration(UIComponentConfigurator):
     """ZODB info view UI configuration"""
     
-    def __init__(self, view, request):
-        self.view = view
-        self.request = request
-        
-    @property
-    def ui_configuration(self):
+    def to_ui_config(self, **kwargs):
         """UI configuration getter"""
-        view = self.view
+        view = self.context
         request = self.request
         return {
             'component': 'pyams.zodbbrowser',
