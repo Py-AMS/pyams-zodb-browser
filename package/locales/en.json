@@ -1,0 +1,20 @@
+{
+  "zodb": {
+    "goto": {
+      "loading": "Loading…",
+      "unknown": "Not found",
+      "serverError": "Unknown error (maybe server is offline?)",
+      "wouldYouLike": "would you like to",
+      "goTo": "go to",
+      "instead": "instead?"
+    },
+    "pickleSize": "{{size}} bytes pickled",
+    "attributes": "Attributes",
+    "loadError": "Could not load the object:",
+    "none": "There are none.",
+    "items": "Items",
+    "at": "at",
+    "lastChange": "(last change before or at {{tid}})",
+    "rawPickle": "Raw pickle data"
+  }
+}

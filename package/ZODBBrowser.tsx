@@ -11,7 +11,7 @@
  *  - automatic collapsing of overly long item lists;
  *  - on-demand expansion of truncated values;
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, NavigationHandler, ApiClient } from '@myams/core/all';
 import styles from './styles/ZODBBrowser.scss?inline';
@@ -216,8 +216,8 @@ function GoToHeading(props: GoToHeadingProps): React.ReactElement {
                 <span className="pickleSize">
                     {' '}
                     {t('zodb.pickleSize', {
-                        count: pickleSize,
-                        defaultValue: `${pickleSize} bytes pickled`,
+                        size: pickleSize,
+                        defaultValue: '{{size}} bytes pickled',
                     })}
                 </span>
             )}
@@ -575,14 +575,10 @@ interface AttributesSectionProps {
     error?: string;
     truncatedApi: string;
     linkAction: NavActionType;
-    checked: Set<string>;
-    onToggle: (name: string) => void;
-    onShowAll: () => void;
-    onHideAll: () => void;
 }
 
 function AttributesSection(props: AttributesSectionProps): React.ReactElement | null {
-    const { attributes, error, truncatedApi, linkAction, onShowAll, onHideAll } = props;
+    const { attributes, error, truncatedApi, linkAction } = props;
     const { t } = useTranslation();
     if (attributes == null && !error) {
         return null;
@@ -611,18 +607,6 @@ function AttributesSection(props: AttributesSectionProps): React.ReactElement | 
                                             linkAction={linkAction} />
                             </div>
                         ))}
-                        <div className="buttons">
-                            <button type="button"
-                                    className="jsbutton"
-                                    onClick={onShowAll}>
-                                {t('zodb.showAll', { defaultValue: 'show all' })}
-                            </button>
-                            <button type="button"
-                                    className="jsbutton"
-                                    onClick={onHideAll}>
-                                {t('zodb.hideAll', { defaultValue: 'hide all' })}
-                            </button>
-                        </div>
                     </>
                 )}
             </Collapsible>
@@ -688,28 +672,6 @@ function InfoView(props: ZODBBrowserProps): React.ReactElement {
     const truncatedApi = props.truncatedApi ?? DEFAULT_TRUNCATED_API;
     const pathToOidApi = props.pathToOidApi ?? DEFAULT_PATH_TO_OID_API;
 
-    // Filtering state: set of checked attributes.
-    const allNames = useMemo(() => (props.attributes ?? []).map((attr) => attr.name), [props.attributes]);
-    const [checked, setChecked] = useState<Set<string>>(() => new Set(allNames));
-
-    useEffect(() => {
-        setChecked(new Set(allNames));
-    }, [allNames]);
-
-    const onToggle = useCallback((name: string) => {
-        setChecked((prev) => {
-            const next = new Set(prev);
-            if (next.has(name)) {
-                next.delete(name);
-            } else {
-                next.add(name);
-            }
-            return next;
-        });
-    }, []);
-    const onShowAll = useCallback(() => setChecked(new Set(allNames)), [allNames]);
-    const onHideAll = useCallback(() => setChecked(new Set()), []);
-
     return (
         <div className="zodbbrowser">
             <GoToHeading
@@ -729,7 +691,8 @@ function InfoView(props: ZODBBrowserProps): React.ReactElement {
                         {props.stateTidNice}
                     </NavLink>{' '}
                     {t('zodb.lastChange', {
-                        defaultValue: `(last change before or at ${props.requestedTidNice ?? ''})`,
+                        tid: props.requestedTidNice ?? '',
+                        defaultValue: '(last change before or at {{tid}})',
                     })}
                 </div>
             )}
@@ -739,10 +702,6 @@ function InfoView(props: ZODBBrowserProps): React.ReactElement {
                 error={props.attributesError}
                 truncatedApi={truncatedApi}
                 linkAction={linkAction}
-                checked={checked}
-                onToggle={onToggle}
-                onShowAll={onShowAll}
-                onHideAll={onHideAll}
             />
 
             <ItemsSection items={props.items}

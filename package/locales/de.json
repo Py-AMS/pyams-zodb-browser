@@ -1,0 +1,20 @@
+{
+  "zodb": {
+    "goto": {
+      "loading": "Wird geladen…",
+      "unknown": "Nicht gefunden",
+      "serverError": "Unbekannter Fehler (ist der Server möglicherweise offline?)",
+      "wouldYouLike": "möchten Sie",
+      "goTo": "wechseln zu",
+      "instead": "stattdessen?"
+    },
+    "pickleSize": "{{size}} Bytes serialisiert",
+    "attributes": "Attribute",
+    "loadError": "Objekt konnte nicht geladen werden:",
+    "none": "Keine vorhanden.",
+    "items": "Elemente",
+    "at": "um",
+    "lastChange": "(letzte Änderung vor oder um {{tid}})",
+    "rawPickle": "Rohe Pickle-Daten"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "zodb": {
+    "goto": {
+      "loading": "Chargement…",
+      "unknown": "Introuvable",
+      "serverError": "Erreur inconnue (le serveur est peut-être hors ligne ?)",
+      "wouldYouLike": "voulez-vous",
+      "goTo": "aller à",
+      "instead": "à la place ?"
+    },
+    "pickleSize": "{{size}} octets sérialisés",
+    "attributes": "Attributs",
+    "loadError": "Impossible de charger l'objet :",
+    "none": "Aucun.",
+    "items": "Éléments",
+    "at": "à",
+    "lastChange": "(dernière modification avant ou à {{tid}})",
+    "rawPickle": "Données pickle brutes"
+  }
+}

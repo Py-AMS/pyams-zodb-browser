@@ -10,8 +10,17 @@
  */
 import { ComponentRegistry } from '@myams/core/all';
 import { ZODBBrowser } from './ZODBBrowser.tsx';
+import { registerTranslations } from './i18n.ts';
+
+/** Languages supported by the component (mirrors the MyAMS core language set) */
+export const SUPPORTED_LANGUAGES = ['en', 'fr', 'es', 'de', 'zh', 'hi', 'ar', 'pt'] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
+
+// Register the translation bundles as soon as the extension loads.
+registerTranslations();
 
 ComponentRegistry.register('pyams.zodbbrowser', ZODBBrowser as never);
 
-export { ZODBBrowser };
+export { ZODBBrowser, registerTranslations };
 export type * from './types.ts';

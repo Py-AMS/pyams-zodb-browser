@@ -1,0 +1,20 @@
+{
+  "zodb": {
+    "goto": {
+      "loading": "加载中…",
+      "unknown": "未找到",
+      "serverError": "未知错误（服务器可能已离线？）",
+      "wouldYouLike": "您是否想",
+      "goTo": "转到",
+      "instead": "？"
+    },
+    "pickleSize": "已序列化 {{size}} 字节",
+    "attributes": "属性",
+    "loadError": "无法加载对象：",
+    "none": "无。",
+    "items": "条目",
+    "at": "于",
+    "lastChange": "（{{tid}} 或之前的最后一次更改）",
+    "rawPickle": "原始 pickle 数据"
+  }
+}

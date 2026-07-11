@@ -41,19 +41,6 @@ describe('ZODBBrowser — vue info', () => {
     expect(screen.getByText('enabled:')).toBeTruthy();
   });
 
-  it('filtre les attributs via "hide all" puis "show all"', () => {
-    const { container } = render(<ZODBBrowser {...infoProps} />);
-    const checkboxes = () =>
-      Array.from(container.querySelectorAll<HTMLInputElement>('input.filter'));
-    expect(checkboxes().every((cb) => cb.checked)).toBe(true);
-
-    fireEvent.click(screen.getByText('hide all'));
-    expect(checkboxes().some((cb) => cb.checked)).toBe(false);
-
-    fireEvent.click(screen.getByText('show all'));
-    expect(checkboxes().every((cb) => cb.checked)).toBe(true);
-  });
-
   it('affiche "There are none." quand une section est vide', () => {
     render(<ZODBBrowser view="info" path="/" attributes={[]} items={[]} />);
     expect(screen.getAllByText('There are none.').length).toBeGreaterThanOrEqual(1);
