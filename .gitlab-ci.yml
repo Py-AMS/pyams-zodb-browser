@@ -1,20 +1,20 @@
 # GitLab CI — PyAMS_zodb_browser
 #
-# Le package Python `pyams_zodb_browser` distribue les assets JavaScript buildés
-# sous forme de ressources Fanstatic. Le build Node doit donc précéder
-# aussi bien l'exécution des tests Python (qui chargent la librairie Fanstatic) que
-# le packaging Python (afin que les fichiers de `src/pyams_zodb_browser/zmi/resources/` soient inclus
-# dans le sdist/wheel). Le stage `build` s'exécute donc en premier.
+# The Python package `pyams_zodb_browser` distributes the built JavaScript assets
+# as Fanstatic resources. The Node build must therefore run before both the
+# Python tests (which load the Fanstatic library) and the Python packaging
+# (so that the files from `src/pyams_zodb_browser/zmi/resources/` are included
+# in the sdist/wheel). The `build` stage therefore runs first.
 #
-# Pipeline :
-#   - build   : build des assets — tous pipelines
-#   - test    : tests unitaires JS (vitest) + tests Python
-#               (buildout + zc.recipe.testrunner) sur Python 3.9 → 3.13, après le build
-#   - quality : analyse SonarCloud (couverture JS + Python combinée)
-#   - dist    : packaging Python (Python 3.9 → 3.13) + publication PyPI — master/tag
+# Pipeline:
+#   - build   : build assets — all pipelines
+#   - test    : JS unit tests (vitest) + Python tests
+#               (buildout + zc.recipe.testrunner) on Python 3.9 → 3.13, after the build
+#   - quality : SonarCloud analysis (combined JS + Python coverage)
+#   - dist    : Python packaging (Python 3.9 → 3.13) + PyPI publishing — master/tag
 #
-# Publication PyPI : variables CI/CD `PYPI_USERNAME` / `PYPI_PASSWORD`
-# (désactivable via la variable `PYPI_UPLOAD_DISABLED`).
+# PyPI publishing: CI/CD variables `PYPI_USERNAME` / `PYPI_PASSWORD`
+# (can be disabled via the `PYPI_UPLOAD_DISABLED` variable).
 
 stages:
     - build
@@ -32,10 +32,10 @@ stages:
             - node_modules/
 
 # ---------------------------------------------------------------------------
-# Build des assets.
-# Produit `src/pyams_zodb_browser/zmi/resources/{dev,prod}/`.
-# Exécuté sur tous les pipelines car les tests Python (`test-python`) comme le
-# packaging (`dist`) consomment ces ressources Fanstatic.
+# Build the assets.
+# Produces `src/pyams_zodb_browser/zmi/resources/{dev,prod}/`.
+# Runs on all pipelines because both the Python tests (`test-python`) and
+# packaging (`dist`) consume these Fanstatic resources.
 # ---------------------------------------------------------------------------
 build-assets:
     stage: build
@@ -50,9 +50,9 @@ build-assets:
         expire_in: 1 week
 
 # ---------------------------------------------------------------------------
-# Tests unitaires JavaScript (vitest), avec couverture.
-# `npm run test:ci` exécute vitest et génère le rapport de couverture LCOV
-# (coverage/lcov.info) consommé par Sonar (`sonar.javascript.lcov.reportPaths`).
+# JavaScript unit tests (vitest), with coverage.
+# `npm run test:ci` runs vitest and generates the LCOV coverage report
+# (coverage/lcov.info) consumed by Sonar (`sonar.javascript.lcov.reportPaths`).
 # ---------------------------------------------------------------------------
 test-js:
     stage: test
@@ -70,21 +70,21 @@ test-js:
         expire_in: 1 week
 
 # ---------------------------------------------------------------------------
-# Tests unitaires Python du package `pyams_zodb_browser`, exécutés sur chaque
-# version de Python supportée (cf. `requires-python = ">=3.9"` dans pyproject.toml).
+# Python unit tests for the `pyams_zodb_browser` package, run on each supported
+# Python version (see `requires-python = ">=3.9"` in pyproject.toml).
 #
-# Le package déclare des ressources Fanstatic buildées par npm : le job dépend
-# donc des artefacts de `build-assets` (`src/pyams_zodb_browser/zmi/resources/`),
-# récupérés via `needs`, et ne démarre qu'une fois le build terminé.
+# The package declares Fanstatic resources built by npm: the job therefore
+# depends on the artifacts from `build-assets` (`src/pyams_zodb_browser/zmi/resources/`),
+# retrieved via `needs`, and only starts once the build is complete.
 #
-# Les tests ne peuvent être lancés qu'après l'initialisation d'un environnement
-# avec `buildout` (fourni par le package `zc.buildout`), qui génère le script
-# `bin/test` (recipe `zc.recipe.testrunner` de la partie `[test]` de
-# buildout.cfg). Le répertoire `eggs/` et le cache buildout sont mis en cache
-# par version de Python pour accélérer les exécutions successives.
+# The tests can only be run after initializing an environment with `buildout`
+# (provided by the `zc.buildout` package), which generates the `bin/test` script
+# (`zc.recipe.testrunner` recipe from the `[test]` section of buildout.cfg).
+# The `eggs/` directory and the buildout cache are cached per Python version
+# to speed up subsequent runs.
 #
-# `bin/test` est exécuté sous `coverage` afin de produire `coverage.xml`
-# (format Cobertura, cf. `.coveragerc`) consommé par Sonar
+# `bin/test` is run under `coverage` to generate `coverage.xml`
+# (Cobertura format, see `.coveragerc`) consumed by Sonar
 # (`sonar.python.coverage.reportPaths`).
 # ---------------------------------------------------------------------------
 test-python:
@@ -117,12 +117,12 @@ test-python:
         expire_in: 1 week
 
 # ---------------------------------------------------------------------------
-# Analyse de qualité SonarCloud, incluant la couverture de tests combinée :
-#   - couverture JS   : coverage/lcov.info (job `test`, format LCOV)
-#   - couverture Python: coverage.xml      (job `test-python`, format Cobertura)
-# SonarCloud agrège les deux rapports dans une même analyse via les propriétés
-# `sonar.javascript.lcov.reportPaths` et `sonar.python.coverage.reportPaths`
-# (cf. sonar-project.properties).
+# SonarCloud quality analysis, including combined test coverage:
+#   - JS coverage     : coverage/lcov.info (job `test`, LCOV format)
+#   - Python coverage : coverage.xml       (job `test-python`, Cobertura format)
+# SonarCloud aggregates both reports into a single analysis via the properties
+# `sonar.javascript.lcov.reportPaths` and `sonar.python.coverage.reportPaths`
+# (see sonar-project.properties).
 # ---------------------------------------------------------------------------
 sonarcloud:
     stage: quality
@@ -156,10 +156,10 @@ sonarcloud:
         - if: '$CI_COMMIT_TAG'
 
 # ---------------------------------------------------------------------------
-# Construction du package Python (sdist + wheel) intégrant les assets buildés,
-# puis publication sur PyPI. Exécuté pour chaque version de Python de 3.9 à 3.13.
-# Le wheel est « pur Python » (py3-none-any) : `--skip-existing` évite les conflits
-# de versions déjà publiées entre les jobs de la matrice.
+# Build the Python package (sdist + wheel) including the built assets,
+# then publish it to PyPI. Run for each Python version from 3.9 to 3.13.
+# The wheel is “pure Python” (py3-none-any): `--skip-existing` avoids conflicts
+# with versions already published between matrix jobs.
 # ---------------------------------------------------------------------------
 dist:
     stage: dist
