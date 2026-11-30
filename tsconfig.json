@@ -11,8 +11,8 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "paths": {
-      "@myams/core/all": ["./package/types/myams-core.d.ts"]
+      "@myams/core/all": ["./components/package/types/myams-core.d.ts"]
     }
   },
-  "include": ["package"]
+  "include": ["components/package"]
 }

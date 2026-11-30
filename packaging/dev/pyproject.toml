@@ -1,0 +1,59 @@
+#
+# Copyright (c) 2015-2026 Thierry Florac <tflorac AT ulthar.net>
+# All Rights Reserved.
+#
+# This software is subject to the provisions of the Zope Public License,
+# Version 2.1 (ZPL).  A copy of the ZPL should accompany this distribution.
+# THIS SOFTWARE IS PROVIDED "AS IS" AND ANY AND ALL EXPRESS OR IMPLIED
+# WARRANTIES ARE DISCLAIMED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF TITLE, MERCHANTABILITY, AGAINST INFRINGEMENT, AND FITNESS
+# FOR A PARTICULAR PURPOSE.
+#
+
+# Development build of the pyams_zodb_browser MyAMS extension (unminified `dev/` directory),
+# distributed apart from the `pyams_zodb_browser` package which only ships the production build.
+# Installed through the `pyams_zodb_browser[dev]` extra.
+#
+# The files are installed into the `pyams_zodb_browser/zmi/resources` directory of the `pyams_zodb_browser`
+# package, so that its Fanstatic library serves them in debug mode.
+#
+# Build (after `npm run build`), from the repository root:
+#     python -m build packaging/dev --outdir dist
+#
+# The version is read from the main `pyproject.toml` (see `hatch_build.py`).
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyams_zodb_browser_dev"
+dynamic = ["version"]
+description = "PyAMS ZODB browser package - development build"
+license = {text = "ZPL"}
+authors = [
+    {name = "Thierry Florac", email = "tflorac@ulthar.net"}
+]
+keywords = ["Pyramid", "PyAMS"]
+classifiers = [
+    "License :: OSI Approved :: Zope Public License",
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python",
+    "Framework :: Pyramid",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+requires-python = ">=3.9"
+
+[project.urls]
+Homepage = "https://pyams.readthedocs.io"
+
+[tool.hatch.metadata.hooks.custom]
+
+[tool.hatch.build.hooks.custom]
+
+# Files are only added by the build hook.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.sdist]
+include = ["hatch_build.py"]

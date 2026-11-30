@@ -18,7 +18,7 @@ export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 
 // Register the translation bundles as soon as the extension loads.
-registerTranslations();
+void registerTranslations();
 
 ComponentRegistry.register('pyams.zodbbrowser', ZODBBrowser as never);
 

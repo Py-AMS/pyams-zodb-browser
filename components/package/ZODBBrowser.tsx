@@ -33,7 +33,7 @@ import type {
 const STYLE_ID = 'pyams-zodbbrowser-styles';
 
 // Register the translation bundles as soon as the exposed module loads.
-registerTranslations();
+void registerTranslations();
 
 function injectStylesheet(): void {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) {
@@ -357,17 +357,19 @@ function FieldValue({ value, truncatedApi, linkAction, disableLinks }: FieldValu
     if (Array.isArray(value)) {
         const items = value.filter((item) => !isEmptyLink(item));
         return (
-            <>
+            <div className="d-flex flex-column">
+                {'['}
                 {items.map((item, index) => (
-                    <div key={index}>
-                        {index > 0 && <>,{" "}</>}
+                    <div key={index} className="ps-3">
                         <FieldValue value={item}
                                     truncatedApi={truncatedApi}
                                     linkAction={linkAction}
                                     disableLinks={disableLinks} />
+                        {index < items.length - 1 && <span>,</span>}
                     </div>
                 ))}
-            </>
+                {']'}
+            </div>
         );
     }
     if (typeof value === 'string') {

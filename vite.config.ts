@@ -1,19 +1,40 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { federation } from '@module-federation/vite';
 import path from 'node:path';
 import pkg from './package.json' with { type: 'json' };
+import { formatStats, precompressDirectory } from './components/scripts/precompress.mjs';
 
 // ─── Chemin vers les shims MyAMS (copie locale ou sous-module git) ────────────
 // Pour un projet externe : copier le dossier _shared depuis myams_js/packages/extensions/_shared/
 // ou pointer vers celui-ci si le monorepo est disponible en local.
-const sharedDir = path.resolve(__dirname, 'shims');
+const sharedDir = path.resolve(__dirname, 'components/shims');
 
 // Répertoire de sortie dans le package Python (ressources Fanstatic)
 const staticDir = path.resolve(__dirname, 'src/pyams_zodb_browser/zmi/resources');
 
+/**
+ * Pré-compression (Brotli + gzip) du build de production, une fois tous les fichiers
+ * écrits : un serveur frontal (nginx `brotli_static` / `gzip_static`…) peut ainsi les
+ * servir directement, sans compression à la volée.
+ */
+function precompressPlugin(dir: string): Plugin {
+  return {
+    name: 'pyams-precompress',
+    apply: 'build',
+    closeBundle: {
+      sequential: true,
+      order: 'post',
+      handler() {
+        console.log(formatStats(path.relative(process.cwd(), dir), precompressDirectory(dir)));
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const isProd = mode === 'production';
   const suffix = isProd ? '.min' : '';
+  const outDir = path.join(staticDir, isProd ? 'prod' : 'dev');
 
   return {
     define: {
@@ -40,10 +61,14 @@ export default defineConfig(({ mode }) => {
         name: 'pyams_zodbbrowser',
         filename: 'remoteEntry.js',
         exposes: {
-          './ZODBBrowser': './package/ZODBBrowser',
+          './ZODBBrowser': './components/package/ZODBBrowser',
         },
         shared: {},
+        // Les déclarations TypeScript (@mf-types) ne servent qu'aux développeurs
+        // consommant le remote : elles ne sont générées dans aucun mode.
+        dts: false,
       }),
+      ...(isProd ? [precompressPlugin(outDir)] : []),
     ],
     css: {
       preprocessorOptions: {
@@ -54,11 +79,17 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: 'es2020',
-      outDir: path.join(staticDir, isProd ? 'prod' : 'dev'),
+      // `vite build` minifie toujours par défaut, quel que soit le mode :
+      // il faut donc désactiver explicitement la minification en mode développement.
+      minify: isProd,
+      outDir,
       emptyOutDir: true,
-      sourcemap: true,
+      // Pas de sourcemaps en production : la librairie Fanstatic expose
+      // publiquement tout le dossier 'resources', ce qui rendrait le code
+      // source TypeScript téléchargeable.
+      sourcemap: !isProd,
       lib: {
-        entry: './package/index.ts',
+        entry: './components/package/index.ts',
         formats: ['es'],
         fileName: `pyams-zodbbrowser-${pkg.version}${suffix}`,
       },
