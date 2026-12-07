@@ -19,9 +19,9 @@ from importlib.resources import files
 
 from fanstatic import Library
 
+from myams_js import build_resource
 from myams_js.component import BaseComponentRegistration
 from myams_js.interfaces import IComponentRegistration
-from pyams_utils.fanstatic import Resource
 from pyams_utils.registry import utility_config
 
 __docformat__ = 'restructuredtext'
@@ -34,10 +34,13 @@ library = Library('pyams_zodb_browser', pkg_dir)
 
 package_version = version('pyams_zodb_browser')
 
-zodbbrowser = Resource(library, 'dev/remoteEntry.js',
-                       minified='prod/remoteEntry.js',
-                       bottom=False,
-                       defer=True)
+# Development build (`dev/`) is provided by the `pyams_zodb_browser[dev]` extra: without
+# it, the production build is used in every mode.
+zodbbrowser = build_resource('dev/remoteEntry.js',
+                             minified='prod/remoteEntry.js',
+                             library=library,
+                             bottom=False,
+                             defer=True)
 
 
 @utility_config(name='pyams.zodbbrowser',

@@ -125,7 +125,7 @@ def get_rendered_value(value, tid=None, can_link=True, label_only=False):
         return result
     if isinstance(value, (dict, PersistentMapping)):
         result = dict({
-            get_rendered_value(key, tid, can_link, label_only=True): get_rendered_value(val, tid, can_link)
+            f'^{get_rendered_value(key, tid, can_link, label_only=True)}^': get_rendered_value(val, tid, can_link)
             for key, val in sorted(value.items())
             if key is not None
         })

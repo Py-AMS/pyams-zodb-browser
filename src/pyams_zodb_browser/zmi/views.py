@@ -135,27 +135,23 @@ def get_full_request_url(request):
 
 def get_rendered_attribute(value, label_only=False):
     """Value renderer"""
-    print(f' >>> rendered_attribute({value})')
     if isinstance(value, (list, tuple, set, PersistentList)):
         result = [
             get_rendered_attribute(val, label_only)
             for val in value
         ]
-        print(f'   < result(ra-142): {result}')
         return result
     if isinstance(value, (dict, PersistentMapping)):
         result = {
             get_rendered_attribute(key, label_only=True): get_rendered_attribute(val)
             for key, val in value.items()
         }
-        print(f'   < result(ra-149): {result}')
         return result
     result = value
     if IValueResult.providedBy(result):
         result = result.to_dict(label_only)
     elif IValueAction.providedBy(result):
         result = result.to_dict()
-    print(f'   < result(ra-156): {result}')
     return result
 
 
@@ -274,6 +270,8 @@ class TimedMixin:
 class ZODBInfoView(TimedMixin, VeryCarefulView):
     """ZODB info view"""
 
+    title = _("ZODB content view")
+
     def update(self):
         super().update()
         self.reset_mark(get_full_request_url(self.request))
@@ -283,21 +281,22 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
         self.history = get_object_history(self.obj)
         self.latest = True
         self.debug_mark('- loading object state')
-        if self.request.params.get('tid'):
+        tid = self.request.get_param('tid')
+        if tid is not None:
             self.state = ZODBObjectState(self.obj,
-                                         p64(int(self.request.params['tid'], 0)),
+                                         p64(int(tid, 0)),
                                          _history=self.history)
             self.latest = False
         else:
             self.state = ZODBObjectState(self.obj, _history=self.history)
 
-        if 'CANCEL' in self.request.params:
+        if self.request.get_param('CANCEL'):
             raise self._redirect_to_self()
 
-        if 'ROLLBACK' in self.request.params:
-            rtid = p64(int(self.request.params['rtid'], 0))
+        if self.request.get_param('ROLLBACK'):
+            rtid = p64(self.request.get_param('rtid', type=int), 0)
             self.requested_state = self._tid_to_timestamp(rtid)
-            if self.request.params.get('confirmed') == '1':
+            if self.request.get_param('confirmed', type=str) == '1':
                 self.history.rollback(rtid)
                 transaction.get().note('Rollback to old state %s'
                                        % self.requested_state)
@@ -317,9 +316,10 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
 
     def select_object_to_view(self):
         """View context getter"""
-        params = self.request.params
+        request = self.request
         obj = None
-        if 'oid' not in params:
+        oid_param = request.get_param('oid')
+        if oid_param is None:
             obj = self.find_closest_persistent()
             # Sanity check: if we're running in standalone mode,
             # self.context is a Folder in the just-created MappingStorage,
@@ -327,11 +327,11 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
             if obj is not None and obj._p_jar is not self.jar:
                 obj = None
         if obj is None:
-            if 'oid' in params:
+            if oid_param is not None:
                 try:
-                    oid = int(params['oid'], 0)
+                    oid = int(oid_param, 0)
                 except ValueError:
-                    raise UserError('OID is not an integer: %r' % params['oid'])
+                    raise UserError('OID is not an integer: %r' % oid_param)
             else:
                 oid = self.get_root_oid()
             try:
@@ -341,11 +341,12 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
         return obj
 
     def get_requested_tid(self):
-        return self.request.params.get('tid', None)
+        return self.request.get_param('tid', None)
 
     def get_requested_tid_nice(self):
-        if 'tid' in self.request.params:
-            return self._tid_to_timestamp(p64(int(self.request.params['tid'], 0)))
+        tid = self.request.get_param('tid')
+        if tid is not None:
+            return self._tid_to_timestamp(p64(int(tid, 0)))
         return None
 
     def get_object_id(self):
@@ -450,8 +451,9 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
         if oid is None:
             oid = self.get_object_id()
         url = "#zodbbrowser?oid=0x%x" % oid
-        if tid is None and 'tid' in self.request.params:
-            url += "&tid=" + self.request.params['tid']
+        tid_param = self.request.get_param('tid')
+        if tid is None and tid_param is not None:
+            url += "&tid=" + tid_param
         elif tid is not None:
             url += "&tid=0x%x" % tid
         return url
@@ -556,7 +558,7 @@ class ZODBInfoView(TimedMixin, VeryCarefulView):
 
     def list_history(self):
         """List transactions that modified a persistent object."""
-        if 'nohist' in self.request.params:
+        if self.request.get_param('nohist') is not None:
             return []
 
         self.debug_mark('- rendering history')
@@ -652,7 +654,7 @@ class ZODBInfoViewUIConfiguration(UIComponentConfigurator):
 class PathToOidView(ZODBInfoView):
 
     def __call__(self):
-        path = self.request.params.get('path')
+        path = self.request.get_param('path')
         return self.locate(path)
 
 
@@ -661,7 +663,7 @@ class PathToOidView(ZODBInfoView):
 class TruncatedView(ZODBInfoView):
 
     def __call__(self):
-        id = self.request.params.get('id')
+        id = self.request.get_param('id')
         return TRUNCATIONS.get(id)
 
 
@@ -677,15 +679,18 @@ class ZODBHistoryView(TimedMixin, VeryCarefulView):
     def update(self):
         super().update()
         prune_truncations()
-        params = self.request.params
-        if 'page_size' in params:
-            self.page_size = max(1, int(params['page_size']))
+        request = self.request
+        page_size = request.get_param('page_size')
+        if page_size is not None:
+            self.page_size = max(1, int(page_size))
         self.debug_mark('Loading history')
         self.history = IDatabaseHistory(self.jar)
-        if 'page' in params:
-            self.page = int(params['page'])
-        elif 'tid' in params:
-            tid = int(params['tid'], 0)
+        page_param = request.get_param('page')
+        tid_param = request.get_param('tid')
+        if page_param is not None:
+            self.page = int(page_param)
+        elif tid_param is not None:
+            tid = int(tid_param, 0)
             self.debug_mark('- finding transaction page')
             self.page = self.find_page(p64(tid))
         else:
@@ -705,8 +710,9 @@ class ZODBHistoryView(TimedMixin, VeryCarefulView):
 
     def get_url(self, tid=None):
         url = "#zodbbrowser_history"
-        if tid is None and 'tid' in self.request.params:
-            url += "?tid=" + self.request.params['tid']
+        tid = self.request.get_param('tid')
+        if tid is None and tid is not None:
+            url += "?tid=" + tid
         elif tid is not None:
             url += "?tid=0x%x" % tid
         return url
@@ -721,8 +727,9 @@ class ZODBHistoryView(TimedMixin, VeryCarefulView):
 
     def list_history(self):
         self.debug_mark('- listing history')
-        if 'tid' in self.request.params:
-            requested_tid = p64(int(self.request.params['tid'], 0))
+        tid = self.request.get_param('tid')
+        if tid is not None:
+            requested_tid = p64(int(tid, 0))
         else:
             requested_tid = None
 
@@ -748,10 +755,10 @@ class ZODBHistoryView(TimedMixin, VeryCarefulView):
             for idx, record in enumerate(d):
                 url = "#zodbbrowser?oid=0x%x&tid=0x%x" % (u64(record.oid),
                                                            utid)
-                if ('fast' in self.request.params) or \
+                if (self.request.get_param('fast') is not None) or \
                         (self.time_elapsed() > 10
                          and idx > 10
-                         and 'full' not in self.request.params):
+                         and self.request.get_param('full') is None):
                     objects.append(dict(
                         oid=u64(record.oid),
                         path='0x%x' % u64(record.oid),
