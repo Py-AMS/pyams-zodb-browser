@@ -1,2 +1,0 @@
-[fanstatic.libraries]
-pyams_zodb_browser = pyams_zodb_browser.zmi:library

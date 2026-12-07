@@ -1,6 +1,11 @@
 Changelog
 =========
 
+3.0.0
+-----
+ - updated Python support for version 3.9 to 3.15
+ - migrated to PyAMS/MyAMS v3
+
 2.1.0
 -----
  - added set value renderer

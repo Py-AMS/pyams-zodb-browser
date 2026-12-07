@@ -11,12 +11,12 @@
 #
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
 name = "pyams_zodb_browser"
-version = "3.0.0"
+dynamic = ["version"]
 description = "PyAMS ZODB browser package"
 readme = {file = "docs/README.rst", content-type = "text/x-rst"}
 license = {text = "ZPL"}
@@ -33,8 +33,10 @@ classifiers = [
 ]
 requires-python = ">=3.9"
 dependencies = [
+    "BTrees",
     "ZODB",
     "fanstatic",
+    "myams_js >= 3.0.0",
     "persistent",
     "pyams_layer",
     "pyams_pagelet",
@@ -51,10 +53,13 @@ dependencies = [
     "zope.container",
     "zope.exceptions",
     "zope.interface",
+    "zope.schema",
     "zope.traversing",
 ]
 
 [project.optional-dependencies]
+# Unminified development build of the MyAMS extension
+dev = ["pyams_zodb_browser_dev == 3.0.0"]
 test = [
     "cffi",
     "pyramid_zcml",
@@ -66,38 +71,38 @@ Homepage = "https://pyams.readthedocs.io"
 [project.entry-points."fanstatic.libraries"]
 pyams_zodb_browser = "pyams_zodb_browser.zmi:library"
 
+
 [tool.hatch.build.targets.wheel]
+sources = ["src"]
 packages = ["src/pyams_zodb_browser"]
-exclude = [
-    "src/pyams_zodb_browser/zmi/resources/**",
+# Production build of the MyAMS extension (ignored by git, hence declared as artifacts);
+# the development build (`dev/`) is distributed in the `pyams_zodb_browser_dev` package.
+artifacts = [
+    "/src/pyams_zodb_browser/zmi/resources/prod/",
+    "!*.map",
+    "!@mf-types*",
+    "!mf-manifest.json*",
+    "!mf-stats.json*",
 ]
 
 [tool.hatch.build.targets.sdist]
+# Patterns are anchored to the project root, so that local copies of the sources
+# are never included.
 include = [
-    "src/",
-    "docs/",
-    "MANIFEST.in",
+    "/src/",
+    "/docs/",
+    "/MANIFEST.in",
+]
+exclude = [
+    "/src/pyams_zodb_browser/zmi/resources/dev/",
+]
+artifacts = [
+    "/src/pyams_zodb_browser/zmi/resources/prod/",
+    "!*.map",
+    "!@mf-types*",
+    "!mf-manifest.json*",
+    "!mf-stats.json*",
 ]
 
-[tool.hatch.build]
-include = [
-    "*.zcml",
-    "*.txt",
-    "*.pt",
-    "*.pot",
-    "*.po",
-    "*.mo",
-    "*.png",
-    "*.gif",
-    "*.jpeg",
-    "*.jpg",
-    "*.css",
-    "*.js",
-    "*.mjs",
-]
-
-[tool.hatch.build.targets.sdist.force-include]
-"src/pyams_zodb_browser/zmi/resources" = "src/pyams_zodb_browser/zmi/resources"
-
-[tool.hatch.build.targets.wheel.force-include]
-"src/pyams_zodb_browser/zmi/resources" = "src/pyams_zodb_browser/zmi/resources"
+[tool.hatch.version]
+source = "vcs"

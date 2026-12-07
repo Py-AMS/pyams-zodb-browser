@@ -1,1 +1,0 @@
-pyams_zodb_browser

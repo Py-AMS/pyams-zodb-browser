@@ -5,6 +5,7 @@ node_modules/
 
 # Testing
 coverage/
+/.gitlab-ci-local/
 
 # Production
 build/
@@ -12,6 +13,7 @@ dist/
 src/pyams_zodb_browser.egg-info/
 src/pyams_zodb_browser/zmi/resources/dev/
 src/pyams_zodb_browser/zmi/resources/prod/
+src/*.dist-info/
 
 # Misc
 .DS_Store

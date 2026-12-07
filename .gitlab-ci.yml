@@ -9,9 +9,10 @@
 # Pipeline:
 #   - build   : build assets — all pipelines
 #   - test    : JS unit tests (vitest) + Python tests
-#               (buildout + zc.recipe.testrunner) on Python 3.9 → 3.13, after the build
+#               (buildout + zc.recipe.testrunner) on Python 3.9 → 3.15, after the build
 #   - quality : SonarCloud analysis (combined JS + Python coverage)
-#   - dist    : Python packaging (Python 3.9 → 3.13) + PyPI publishing — master/tag
+#   - dist    : Python packaging (sdist + wheels) — all pipelines
+#   - deploy  : PyPI publishing with Twine — tags only
 #
 # PyPI publishing: CI/CD variables `PYPI_USERNAME` / `PYPI_PASSWORD`
 # (can be disabled via the `PYPI_UPLOAD_DISABLED` variable).
@@ -21,8 +22,24 @@ stages:
     - test
     - quality
     - dist
+    - deploy
 
-# Cache des dépendances npm (clé sur le lockfile).
+# ---------------------------------------------------------------------------
+# Sonar server settings: these default values can be overridden by project or
+# group CI/CD variables, or when running a pipeline manually, to use another
+# Sonar server (SonarQube) instead of SonarCloud.
+# `SONAR_ORGANIZATION` is only required by SonarCloud: set it to an empty value
+# to not provide the `sonar.organization` property.
+# ---------------------------------------------------------------------------
+variables:
+    SONAR_HOST_URL:
+        value: "https://sonarcloud.io"
+        description: "Sonar server URL (default: https://sonarcloud.io)"
+    SONAR_ORGANIZATION:
+        value: "pyams"
+        description: "Sonar organization key (SonarCloud only; leave empty for other Sonar servers)"
+
+# npm dependencies cache (keyed on the lockfile).
 .npm_cache: &npm_cache
     cache:
         key:
@@ -50,9 +67,14 @@ build-assets:
         expire_in: 1 week
 
 # ---------------------------------------------------------------------------
-# JavaScript unit tests (vitest), with coverage.
-# `npm run test:ci` runs vitest and generates the LCOV coverage report
-# (coverage/lcov.info) consumed by Sonar (`sonar.javascript.lcov.reportPaths`).
+# Core and extensions unit tests, with coverage.
+# `npm run test:ci` runs vitest on the whole monorepo (packages/*) and
+# generates the LCOV coverage report (coverage/lcov.info) consumed by Sonar.
+# The coverage SVG badge (coverage/coverage.svg) is then generated from the
+# JSON summary (coverage/coverage-summary.json), in `after_script` so that it is
+# produced even when the coverage thresholds are not reached. It is published
+# with the artifacts, so it can be used as a GitLab badge:
+#   %{gitlab_server}/%{project_path}/-/jobs/artifacts/%{default_branch}/raw/coverage/coverage.svg?job=test
 # ---------------------------------------------------------------------------
 test-js:
     stage: test
@@ -62,6 +84,8 @@ test-js:
     script:
         - npm ci
         - npm run test:ci
+    after_script:
+        - npm run coverage:badge
     coverage: '/All files[^|]*\|[^|]*\s+([0-9.]+)/'
     artifacts:
         when: always
@@ -92,7 +116,7 @@ test-python:
     image: python:${PYTHON_VERSION}
     parallel:
         matrix:
-            - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+            - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     needs:
         - job: build-assets
           artifacts: true
@@ -104,7 +128,14 @@ test-python:
     script:
         - python -m pip install --upgrade pip setuptools
         - pip install zc.buildout coverage
-        - buildout -c buildout.cfg buildout:eggs-directory=eggs buildout:download-cache=.buildout-cache
+        # zc.buildout 5.x (last release supporting Python 3.9) doesn't handle PEP 660
+        # editable installs: develop egg metadata must be generated into `src/`
+        - |
+            if python -c 'import sys; sys.exit(sys.version_info >= (3, 10))'; then
+                pip install hatchling hatch-vcs
+                python -c "from hatchling.build import prepare_metadata_for_build_wheel as p; print(p('src'))"
+            fi
+        - buildout -c buildout-ci.cfg buildout:eggs-directory=eggs buildout:download-cache=.buildout-cache
         - coverage erase
         - coverage run bin/test
         - coverage report
@@ -132,7 +163,6 @@ sonarcloud:
         entrypoint: [""]
     variables:
         SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
-        SONAR_HOST_URL: https://sonarcloud.io
         GIT_DEPTH: "0"
     cache:
         key: "${CI_JOB_NAME}"
@@ -147,7 +177,7 @@ sonarcloud:
         - job: test-python
           artifacts: true
     script:
-        - sonar-scanner -Dsonar.qualitygate.wait=true -Dsonar.organization=pyams
+        - sonar-scanner -Dsonar.qualitygate.wait=true ${SONAR_ORGANIZATION:+-Dsonar.organization=$SONAR_ORGANIZATION}
     rules:
         - if: '$SONARCLOUD_DISABLED'
           when: never
@@ -156,37 +186,58 @@ sonarcloud:
         - if: '$CI_COMMIT_TAG'
 
 # ---------------------------------------------------------------------------
-# Build the Python package (sdist + wheel) including the built assets,
-# then publish it to PyPI. Run for each Python version from 3.9 to 3.13.
-# The wheel is “pure Python” (py3-none-any): `--skip-existing` avoids conflicts
-# with versions already published between matrix jobs.
+# Build the Python packages (sdist + wheel) including the built assets, on every
+# pipeline: `pyams_zodb_browser` only ships the production build(s), `pyams_zodb_browser_dev` (see
+# `packaging/dev`) the development build(s), installed by the `pyams_zodb_browser[dev]` extra.
+# The wheels are "pure Python" (py3-none-any): a single build serves every
+# supported Python version (3.9 → 3.15).
 # ---------------------------------------------------------------------------
-dist:
+package:
     stage: dist
-    image: python:${PYTHON_VERSION}
-    parallel:
-        matrix:
-            - PYTHON_VERSION: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    image: python:3.13
     dependencies:
         - build-assets
     needs:
         - job: build-assets
           artifacts: true
+        - job: test-js
+          artifacts: false
+        - job: test-python
+          artifacts: false
     script:
         - python -m pip install --upgrade pip
         - pip install build twine
         - python -m build
+        # Development build (`dev/`), installed by the `pyams_zodb_browser[dev]` extra.
+        - python -m build packaging/dev --outdir dist
         - twine check dist/*
-        - twine upload --skip-existing dist/*
-    variables:
-        TWINE_USERNAME: $PYPI_USERNAME
-        TWINE_PASSWORD: $PYPI_PASSWORD
     artifacts:
         paths:
             - dist/
         expire_in: 1 month
+
+# ---------------------------------------------------------------------------
+# Publish the packages built by `package` to PyPI with Twine.
+# CI/CD variables `PYPI_USERNAME` / `PYPI_PASSWORD`; can be disabled through the
+# `PYPI_UPLOAD_DISABLED` variable. `--skip-existing` makes a re-run harmless.
+# ---------------------------------------------------------------------------
+pypi-upload:
+    stage: deploy
+    image: python:3.13
+    dependencies:
+        - package
+    needs:
+        - job: package
+          artifacts: true
+    script:
+        - pip install twine
+        - twine upload --skip-existing dist/*
+    variables:
+        TWINE_USERNAME: $PYPI_USERNAME
+        TWINE_PASSWORD: $PYPI_PASSWORD
     rules:
         - if: '$PYPI_UPLOAD_DISABLED'
           when: never
+        # only tagged releases: untagged commits get a local version
+        # (e.g. "3.0.1.dev3+gb84d37f60") which is rejected by PyPI
         - if: '$CI_COMMIT_TAG'
-        - if: '$CI_COMMIT_BRANCH == "master"'
