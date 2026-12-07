@@ -25,7 +25,7 @@ export default defineConfig({
     include: ['components/tests/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'lcov'],
+      reporter: ['text', 'lcov', 'json-summary'],
       reportsDirectory: 'coverage',
       include: ['components/package/**/*.{ts,tsx}'],
       exclude: ['components/package/**/*.d.ts', 'components/package/types.ts', 'components/package/types/**', 'components/package/index.ts'],
