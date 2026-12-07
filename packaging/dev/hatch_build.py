@@ -11,8 +11,8 @@
 #
 
 # Hatch hooks of the `pyams_zodb_browser_dev` distribution:
-#   - the version is the one of the main `pyams_zodb_browser` package (its `pyproject.toml` in
-#     the repository, or the `PKG-INFO` file when building from the sdist);
+#   - the version is the one of the main `pyams_zodb_browser` package (its `pyproject.toml` or
+#     Git tags, like hatch-vcs, in the repository, or the `PKG-INFO` file when building from the sdist);
 #   - every file of the `dev/` build directory is added to the distribution, except
 #     the source maps and the Module Federation types (same rules as the exclusions
 #     of the main package).
@@ -47,14 +47,24 @@ class CustomMetadataHook(MetadataHookInterface):
 
     def update(self, metadata):
         root = Path(self.root)
-        main = root / '..' / '..' / 'pyproject.toml'
+        main_root = (root / '..' / '..').resolve()
+        main = main_root / 'pyproject.toml'
+        version = None
         if main.is_file():
             match = re.search(r'^version\s*=\s*"([^"]+)"', main.read_text(encoding='utf-8'), re.M)
+            if match is not None:
+                version = match.group(1)
+            else:
+                # dynamic version of the main package (hatch-vcs): same computation from Git
+                from setuptools_scm import get_version  # pylint: disable=import-outside-toplevel
+                version = get_version(root=str(main_root))
         else:
             match = re.search(r'^Version:\s*(\S+)', (root / 'PKG-INFO').read_text(encoding='utf-8'), re.M)
-        if match is None:
+            if match is not None:
+                version = match.group(1)
+        if not version:
             raise ValueError('Unable to find the pyams_zodb_browser version')
-        metadata['version'] = match.group(1)
+        metadata['version'] = version
 
 
 class CustomBuildHook(BuildHookInterface):

@@ -20,10 +20,11 @@
 # Build (after `npm run build`), from the repository root:
 #     python -m build packaging/dev --outdir dist
 #
-# The version is read from the main `pyproject.toml` (see `hatch_build.py`).
+# The version is the one of the main package: computed from Git like `hatch-vcs`
+# does for `pyams_zodb_browser` (see `hatch_build.py`).
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]

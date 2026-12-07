@@ -1,6 +1,10 @@
 Changelog
 =========
 
+3.0.1
+-----
+ - updated Hatch build for packaging of dev extra
+
 3.0.0
 -----
  - updated Python support for version 3.9 to 3.15
