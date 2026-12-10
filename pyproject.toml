@@ -16,7 +16,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyams_zodb_browser"
-dynamic = ["version"]
+dynamic = ["version", "optional-dependencies"]
 description = "PyAMS ZODB browser package"
 readme = {file = "docs/README.rst", content-type = "text/x-rst"}
 license = {text = "ZPL"}
@@ -57,14 +57,6 @@ dependencies = [
     "zope.traversing",
 ]
 
-[project.optional-dependencies]
-# Unminified development build of the MyAMS extension
-dev = ["pyams_zodb_browser_dev == 3.0.0"]
-test = [
-    "cffi",
-    "pyramid_zcml",
-]
-
 [project.urls]
 Homepage = "https://pyams.readthedocs.io"
 
@@ -92,6 +84,7 @@ include = [
     "/src/",
     "/docs/",
     "/MANIFEST.in",
+    "/hatch_build.py",
 ]
 exclude = [
     "/src/pyams_zodb_browser/zmi/resources/dev/",
@@ -106,3 +99,12 @@ artifacts = [
 
 [tool.hatch.version]
 source = "vcs"
+
+# Extras are dynamic (see `hatch_build.py`): the `dev` extra requires the
+# `pyams_zodb_browser_dev` distribution of the same version (computed from Git tags),
+# and is added to the static extras declared below.
+[tool.hatch.metadata.hooks.custom.optional-dependencies]
+test = [
+    "cffi",
+    "pyramid_zcml",
+]

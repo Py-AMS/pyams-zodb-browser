@@ -1,6 +1,10 @@
 Changelog
 =========
 
+3.0.2
+-----
+ - updated Hatch build and Gitlab CI to manage package version
+
 3.0.1
 -----
  - updated Hatch build for packaging of dev extra

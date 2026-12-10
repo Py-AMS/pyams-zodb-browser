@@ -74,6 +74,9 @@ build-assets:
     stage: build
     image: node:22
     <<: [*npm_cache, *all_pipelines]
+    variables:
+        # full history: the bundles version is computed from the last Git tag
+        GIT_DEPTH: "0"
     script:
         - npm ci --cache .npm --prefer-offline
         - npm run build
@@ -222,6 +225,9 @@ package:
           artifacts: false
         - job: test-python
           artifacts: false
+    variables:
+        # full history: the packages version (hatch-vcs) is computed from the last Git tag
+        GIT_DEPTH: "0"
     script:
         - python -m pip install --upgrade pip
         - pip install build twine
